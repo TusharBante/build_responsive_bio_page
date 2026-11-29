@@ -1,112 +1,209 @@
-## 🔄 Real-Time Collaborative Notes Using Socket.io
+## 🔗 GraphQL Integration with Notes API
 
-The Notes Management Application supports real-time collaboration using Socket.io. Multiple users can access the notes application simultaneously and receive live updates whenever a note is created, updated, or deleted.
+The Notes Management Application integrates GraphQL using Apollo Server to provide flexible and efficient data querying and modification.
 
-Socket.io enables real-time communication between the Express.js backend and React frontend without requiring manual page refreshes.
+GraphQL allows clients to request specific note fields and perform operations through a single `/graphql` endpoint.
+
+The GraphQL API is integrated with the existing Express.js backend and MySQL service layer.
 
 ### ✨ Features
 
-- Real-time communication using Socket.io
-- Socket.io server integrated with Express.js
-- Live note creation notifications
-- Live note update notifications
-- Live note deletion notifications
-- React Socket.io client integration
-- Redux store synchronization
-- Automatic UI updates across connected clients
-- Multi-browser collaboration support
+- GraphQL API integration using Apollo Server
+- GraphQL endpoint with Express.js
+- Note type definitions
+- Query and Mutation operations
+- GraphQL resolvers
+- MySQL database integration
+- Reuse of existing MySQL service layer
+- Fetch specific note fields
+- Create, update, and delete notes
+- GraphQL Playground for API testing
+- React frontend integration with GraphQL queries
 
 ### 🛠️ Technologies Used
 
 - React.js
-- Redux Toolkit
 - Node.js
 - Express.js
-- Socket.io
-- Socket.io Client
+- GraphQL
+- Apollo Server
+- Apollo Client
 - MySQL
-- JWT Authentication
 - JavaScript
 
-### 📋 Implementation Steps
+### 📋 GraphQL Implementation Steps
 
-**Step 1: Set Up Socket.io Server Alongside Express**
+**Step 1: Install Apollo Server and Integrate with Express**
 
-Install Socket.io:
-
-```bash
-npm install socket.io
-```
-
-Install Socket.io Client in the frontend:
+Install the required dependencies:
 
 ```bash
-npm install socket.io-client
+npm install @apollo/server graphql
+npm install @as-integrations/express5
 ```
 
-Integrate Socket.io with the Express application using an HTTP server.
+Configure Apollo Server alongside the existing Express application.
 
-**Step 2: Emit Events on Note Create, Update, and Delete**
+**Step 2: Define GraphQL Type Definitions**
 
-Implement Socket.io events for the following operations:
+Create GraphQL type definitions for the Note model, Query, and Mutation.
 
-| Event | Description |
+Example:
+
+```javascript
+const typeDefs = `#graphql
+  type Note {
+    id: ID!
+    title: String!
+    content: String!
+    created_at: String
+  }
+
+  type Query {
+    notes: [Note!]!
+    note(id: ID!): Note
+  }
+
+  type Mutation {
+    createNote(title: String!, content: String!): Note!
+    updateNote(id: ID!, title: String!, content: String!): Note
+    deleteNote(id: ID!): Boolean!
+  }
+`;
+```
+
+**Step 3: Implement GraphQL Resolvers**
+
+Create resolvers to connect GraphQL operations with the existing MySQL service layer.
+
+Resolvers handle:
+- Fetching all notes.
+- Fetching an individual note.
+- Creating a new note.
+- Updating an existing note.
+- Deleting a note.
+
+Use the existing database service functions instead of duplicating SQL logic.
+
+**Step 4: Expose GraphQL Endpoint**
+
+Configure Apollo Server and expose the GraphQL endpoint:
+
+```text
+/graphql
+```
+
+Start the Express application and verify that the GraphQL endpoint is accessible.
+
+Use GraphQL Playground or Apollo Sandbox to test queries and mutations.
+
+**Step 5: Update React Frontend to Use GraphQL**
+
+Install Apollo Client:
+
+```bash
+npm install @apollo/client graphql
+```
+
+Configure Apollo Client in the React application.
+
+Use GraphQL queries to retrieve notes and mutations to create, update, and delete notes.
+
+Integrate the GraphQL responses with the existing React interface and Redux state management where required.
+
+### 🔗 GraphQL API Operations
+
+**Queries:**
+
+| Query | Description |
 |---|---|
-| `note:created` | Notify clients when a new note is created |
-| `note:updated` | Notify clients when an existing note is updated |
-| `note:deleted` | Notify clients when a note is deleted |
+| `notes` | Retrieve all notes |
+| `note(id)` | Retrieve a specific note |
 
-Emit events after successful database operations so clients receive updated information.
+**Mutations:**
 
-**Step 3: Connect React to Socket.io**
-
-Create a Socket.io client connection in the React application.
-
-Listen for real-time events:
-
-- Listen for newly created notes.
-- Listen for updated notes.
-- Listen for deleted notes.
-- Update the interface without refreshing the page.
-
-**Step 4: Update Redux Store in Real Time**
-
-Integrate Socket.io events with Redux Toolkit.
-
-Update the Redux store whenever a real-time event is received.
-
-| Event | Redux Action |
+| Mutation | Description |
 |---|---|
-| `note:created` | Add the new note |
-| `note:updated` | Update the existing note |
-| `note:deleted` | Remove the deleted note |
+| `createNote` | Create a new note |
+| `updateNote` | Update an existing note |
+| `deleteNote` | Delete a note |
 
-Use Redux reducers to synchronize the frontend state with backend changes.
+### 🧪 GraphQL Testing Examples
 
-**Step 5: Test Collaboration Using Multiple Browser Windows**
+**1. Fetch All Notes**
 
-Open the application in multiple browser windows or sessions.
+```graphql
+query {
+  notes {
+    id
+    title
+    content
+  }
+}
+```
 
-Test the following scenarios:
+**2. Fetch a Note by ID**
 
-- Create a note in Browser 1 and verify it appears in Browser 2.
-- Update a note in Browser 1 and verify the changes in Browser 2.
-- Delete a note in Browser 1 and verify it disappears in Browser 2.
-- Verify that Redux state updates automatically.
-- Confirm that users receive updates without refreshing the page.
+```graphql
+query {
+  note(id: "1") {
+    id
+    title
+    content
+  }
+}
+```
 
-### 🔗 Real-Time Event Summary
+**3. Create a Note**
 
-| Operation | Socket.io Event | Expected Result |
-|---|---|---|
-| Create Note | `note:created` | New note appears across clients |
-| Update Note | `note:updated` | Updated note appears across clients |
-| Delete Note | `note:deleted` | Deleted note disappears across clients |
+```graphql
+mutation {
+  createNote(
+    title: "Learning GraphQL"
+    content: "Testing GraphQL with Apollo Server"
+  ) {
+    id
+    title
+    content
+  }
+}
+```
+
+**4. Update a Note**
+
+```graphql
+mutation {
+  updateNote(
+    id: "1"
+    title: "Updated Note"
+    content: "Updated content"
+  ) {
+    id
+    title
+    content
+  }
+}
+```
+
+**5. Delete a Note**
+
+```graphql
+mutation {
+  deleteNote(id: "1")
+}
+```
 
 ### 📂 Updated Project Structure
 
 ```text
 notes-api/
+│
+├── graphql/
+│   ├── typeDefs.js
+│   └── resolvers.js
+│
+├── services/
+│   └── notesService.js
 │
 ├── middleware/
 │   └── authMiddleware.js
@@ -114,12 +211,6 @@ notes-api/
 ├── routes/
 │   ├── authRoutes.js
 │   └── notesRoutes.js
-│
-├── sockets/
-│   └── socketHandler.js
-│
-├── models/
-│   └── userModel.js
 │
 ├── db.js
 ├── server.js
@@ -130,68 +221,67 @@ notes-api/
 frontend/
 │
 ├── src/
-│   ├── app/
-│   │   └── store.js
-│   │
-│   ├── features/
-│   │   └── notes/
-│   │       └── notesSlice.js
+│   ├── graphql/
+│   │   ├── queries.js
+│   │   └── mutations.js
 │   │
 │   ├── components/
 │   ├── App.jsx
 │   └── main.jsx
 ```
 
-### 🔐 Security Considerations
+### 🔐 GraphQL Security
 
-- Authenticate Socket.io connections using JWT.
-- Validate users before allowing note modifications.
-- Ensure users can only access authorized notes.
-- Validate incoming socket events.
-- Avoid broadcasting sensitive user information.
-- Remove socket event listeners when React components unmount.
+- Validate authenticated users using JWT.
+- Apply authentication checks to protected resolvers.
+- Verify user permissions before modifying notes.
+- Validate GraphQL arguments.
+- Use parameterized SQL queries.
+- Avoid exposing sensitive user information.
 
-### 🧪 Collaboration Testing Checklist
+### 🧪 GraphQL Testing Checklist
 
 | Test Case | Expected Result |
 |---|---|
-| Connect multiple browser clients | All clients connect successfully |
-| Create a note | All authorized clients receive update |
-| Update a note | All authorized clients receive changes |
-| Delete a note | All authorized clients remove the note |
-| Disconnect a client | Other clients continue working |
-| Reconnect a client | Notes synchronize with backend |
+| Fetch all notes | Returns notes list |
+| Fetch note by ID | Returns requested note |
+| Create note | Creates a new note |
+| Update note | Updates existing note |
+| Delete note | Deletes requested note |
+| Invalid note ID | Returns appropriate error |
+| Unauthorized mutation | Access denied |
 
 ### 🎯 Project Objectives
 
-- Understand real-time web communication.
-- Learn Socket.io integration with Express.js.
-- Implement event-based communication.
-- Connect React applications using Socket.io Client.
-- Integrate real-time events with Redux Toolkit.
-- Synchronize frontend state across multiple clients.
-- Build collaborative applications.
-- Understand real-time application architecture.
+- Understand GraphQL architecture.
+- Learn Apollo Server integration with Express.
+- Define GraphQL types and schemas.
+- Implement Queries and Mutations.
+- Develop GraphQL resolvers.
+- Integrate GraphQL with MySQL.
+- Reuse existing database service layers.
+- Connect React frontend using Apollo Client.
+- Test GraphQL operations using GraphQL Playground.
 
-### 🚀 Real-Time Collaboration Summary
+### 🚀 GraphQL Integration Summary
+
+**API Architecture:** GraphQL
+
+**GraphQL Server:** Apollo Server
 
 **Backend:** Node.js and Express.js
 
 **Frontend:** React.js
 
-**Real-Time Communication:** Socket.io
-
-**Client Library:** Socket.io Client
-
-**State Management:** Redux Toolkit
+**GraphQL Client:** Apollo Client
 
 **Database:** MySQL
 
-**Authentication:** JWT
+**Endpoint:** `/graphql`
 
-**Supported Events:** Create, Update, Delete
+**Operations:** Queries and Mutations
 
-**Testing:** Multiple Browser Windows
+**API Testing:** GraphQL Playground / Apollo Sandbox
 
 ---
 
