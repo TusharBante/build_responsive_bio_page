@@ -1,209 +1,192 @@
-## 🔗 GraphQL Integration with Notes API
+## ⚡ Redis Caching Layer for Notes API
 
-The Notes Management Application integrates GraphQL using Apollo Server to provide flexible and efficient data querying and modification.
+The Notes Management API integrates Redis caching to improve API performance and reduce repeated database queries.
 
-GraphQL allows clients to request specific note fields and perform operations through a single `/graphql` endpoint.
-
-The GraphQL API is integrated with the existing Express.js backend and MySQL service layer.
+Redis is used as an in-memory caching layer to store frequently accessed notes data. The application implements cache expiration using TTL (Time To Live) and cache invalidation whenever notes are created, updated, or deleted.
 
 ### ✨ Features
 
-- GraphQL API integration using Apollo Server
-- GraphQL endpoint with Express.js
-- Note type definitions
-- Query and Mutation operations
-- GraphQL resolvers
-- MySQL database integration
-- Reuse of existing MySQL service layer
-- Fetch specific note fields
-- Create, update, and delete notes
-- GraphQL Playground for API testing
-- React frontend integration with GraphQL queries
+- Redis caching integration
+- Fast data retrieval using Redis
+- Cache GET `/notes` API responses
+- TTL-based cache expiration
+- Automatic cache invalidation
+- Cache clearing after POST, PUT, and DELETE operations
+- Reduced database query execution
+- Improved API response time
+- Performance comparison before and after caching
 
 ### 🛠️ Technologies Used
 
-- React.js
 - Node.js
 - Express.js
-- GraphQL
-- Apollo Server
-- Apollo Client
 - MySQL
+- Redis
+- ioredis
+- REST API
 - JavaScript
+- Postman
 
-### 📋 GraphQL Implementation Steps
+### 📋 Redis Implementation Steps
 
-**Step 1: Install Apollo Server and Integrate with Express**
+**Step 1: Install Redis Package and Configure Connection**
 
-Install the required dependencies:
+Install the ioredis package:
 
 ```bash
-npm install @apollo/server graphql
-npm install @as-integrations/express5
+npm install ioredis
 ```
 
-Configure Apollo Server alongside the existing Express application.
+Create a Redis connection file named `redis.js`.
 
-**Step 2: Define GraphQL Type Definitions**
-
-Create GraphQL type definitions for the Note model, Query, and Mutation.
+Configure the Redis connection using environment variables.
 
 Example:
 
 ```javascript
-const typeDefs = `#graphql
-  type Note {
-    id: ID!
-    title: String!
-    content: String!
-    created_at: String
-  }
+const Redis = require("ioredis");
 
-  type Query {
-    notes: [Note!]!
-    note(id: ID!): Note
-  }
+const redis = new Redis(process.env.REDIS_URL);
 
-  type Mutation {
-    createNote(title: String!, content: String!): Note!
-    updateNote(id: ID!, title: String!, content: String!): Note
-    deleteNote(id: ID!): Boolean!
-  }
-`;
+redis.on("connect", () => {
+    console.log("Redis connected successfully");
+});
+
+redis.on("error", (error) => {
+    console.error("Redis connection error:", error);
+});
+
+module.exports = redis;
 ```
 
-**Step 3: Implement GraphQL Resolvers**
+**Step 2: Cache GET `/notes` Results in Redis with TTL**
 
-Create resolvers to connect GraphQL operations with the existing MySQL service layer.
+Implement caching for the GET `/notes` endpoint.
 
-Resolvers handle:
-- Fetching all notes.
-- Fetching an individual note.
-- Creating a new note.
-- Updating an existing note.
-- Deleting a note.
+The caching process:
 
-Use the existing database service functions instead of duplicating SQL logic.
+1. Check whether notes data exists in Redis.
+2. If cached data exists, return it directly.
+3. If cached data does not exist, fetch notes from MySQL.
+4. Store the result in Redis.
+5. Set an expiration time using TTL.
 
-**Step 4: Expose GraphQL Endpoint**
+Example:
 
-Configure Apollo Server and expose the GraphQL endpoint:
+```javascript
+const redis = require("./redis");
 
-```text
-/graphql
+app.get("/notes", async (req, res) => {
+    try {
+        const cacheKey = "notes:all";
+
+        const cachedNotes = await redis.get(cacheKey);
+
+        if (cachedNotes) {
+            return res.json({
+                source: "Redis Cache",
+                data: JSON.parse(cachedNotes)
+            });
+        }
+
+        const [notes] = await db.query(
+            "SELECT * FROM notes"
+        );
+
+        await redis.set(
+            cacheKey,
+            JSON.stringify(notes),
+            "EX",
+            300
+        );
+
+        res.json({
+            source: "MySQL Database",
+            data: notes
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: "Failed to fetch notes"
+        });
+    }
+});
 ```
 
-Start the Express application and verify that the GraphQL endpoint is accessible.
+The cache expiration time is set to 300 seconds (5 minutes).
 
-Use GraphQL Playground or Apollo Sandbox to test queries and mutations.
+**Step 3: Implement Cache Invalidation**
 
-**Step 5: Update React Frontend to Use GraphQL**
+Whenever notes are created, updated, or deleted, the related Redis cache must be cleared.
 
-Install Apollo Client:
+Cache invalidation ensures that users receive updated data instead of outdated cached responses.
 
-```bash
-npm install @apollo/client graphql
+Implement cache deletion after successful database operations:
+
+```javascript
+await redis.del("notes:all");
 ```
 
-Configure Apollo Client in the React application.
+Apply cache invalidation to:
 
-Use GraphQL queries to retrieve notes and mutations to create, update, and delete notes.
+| Operation | Method | Cache Action |
+|---|---|---|
+| Create Note | POST | Delete `notes:all` |
+| Update Note | PUT | Delete `notes:all` |
+| Delete Note | DELETE | Delete `notes:all` |
 
-Integrate the GraphQL responses with the existing React interface and Redux state management where required.
+If individual notes are also cached, invalidate their corresponding keys as well.
 
-### 🔗 GraphQL API Operations
+**Step 4: Measure API Response Times**
 
-**Queries:**
+Compare API response times before and after implementing Redis caching.
 
-| Query | Description |
+Measure the following:
+
+- GET `/notes` without caching.
+- GET `/notes` with Redis caching.
+- Database query execution time.
+- Redis cache retrieval time.
+
+Use Postman or another API testing tool to measure response times.
+
+Example comparison:
+
+| Test | Data Source | Expected Performance |
+|---|---|---|
+| First GET request | MySQL | Database query required |
+| Second GET request | Redis | Faster cached response |
+| GET after cache expiration | MySQL | Database query required |
+| GET after cache invalidation | MySQL | Fetch updated data |
+
+**Step 5: Document Caching Strategy**
+
+Document the Redis configuration, caching mechanism, TTL, invalidation strategy, and performance comparison in the README file.
+
+### 🔗 Redis Cache Strategy
+
+| API Endpoint | Cache Strategy |
 |---|---|
-| `notes` | Retrieve all notes |
-| `note(id)` | Retrieve a specific note |
+| GET `/notes` | Read from Redis or MySQL |
+| POST `/notes` | Invalidate notes cache |
+| PUT `/notes/:id` | Invalidate related cache |
+| DELETE `/notes/:id` | Invalidate related cache |
 
-**Mutations:**
+**Cache Configuration:**
 
-| Mutation | Description |
-|---|---|
-| `createNote` | Create a new note |
-| `updateNote` | Update an existing note |
-| `deleteNote` | Delete a note |
-
-### 🧪 GraphQL Testing Examples
-
-**1. Fetch All Notes**
-
-```graphql
-query {
-  notes {
-    id
-    title
-    content
-  }
-}
-```
-
-**2. Fetch a Note by ID**
-
-```graphql
-query {
-  note(id: "1") {
-    id
-    title
-    content
-  }
-}
-```
-
-**3. Create a Note**
-
-```graphql
-mutation {
-  createNote(
-    title: "Learning GraphQL"
-    content: "Testing GraphQL with Apollo Server"
-  ) {
-    id
-    title
-    content
-  }
-}
-```
-
-**4. Update a Note**
-
-```graphql
-mutation {
-  updateNote(
-    id: "1"
-    title: "Updated Note"
-    content: "Updated content"
-  ) {
-    id
-    title
-    content
-  }
-}
-```
-
-**5. Delete a Note**
-
-```graphql
-mutation {
-  deleteNote(id: "1")
-}
-```
+- Cache Provider: Redis
+- Redis Client: ioredis
+- Cache Key: `notes:all`
+- Cache Expiration: 300 seconds
+- Invalidation Strategy: Delete cache after successful database modifications
 
 ### 📂 Updated Project Structure
 
 ```text
 notes-api/
 │
-├── graphql/
-│   ├── typeDefs.js
-│   └── resolvers.js
-│
-├── services/
-│   └── notesService.js
+├── config/
+│   └── redis.js
 │
 ├── middleware/
 │   └── authMiddleware.js
@@ -212,76 +195,103 @@ notes-api/
 │   ├── authRoutes.js
 │   └── notesRoutes.js
 │
+├── services/
+│   └── notesService.js
+│
+├── graphql/
+│   ├── typeDefs.js
+│   └── resolvers.js
+│
+├── sockets/
+│   └── socketHandler.js
+│
 ├── db.js
+├── redis.js
 ├── server.js
 ├── .env
+├── .env.example
+├── .gitignore
 ├── package.json
 └── README.md
-
-frontend/
-│
-├── src/
-│   ├── graphql/
-│   │   ├── queries.js
-│   │   └── mutations.js
-│   │
-│   ├── components/
-│   ├── App.jsx
-│   └── main.jsx
 ```
 
-### 🔐 GraphQL Security
+### ⚙️ Environment Configuration
 
-- Validate authenticated users using JWT.
-- Apply authentication checks to protected resolvers.
-- Verify user permissions before modifying notes.
-- Validate GraphQL arguments.
-- Use parameterized SQL queries.
-- Avoid exposing sensitive user information.
+Add Redis configuration to the `.env` file:
 
-### 🧪 GraphQL Testing Checklist
+```env
+PORT=3000
+
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=your_password
+DB_NAME=notes_db
+
+JWT_SECRET=your_secure_secret_key
+
+REDIS_URL=redis://localhost:6379
+```
+
+For production, configure the Redis connection URL provided by your Redis hosting provider.
+
+Never commit `.env` or sensitive connection credentials to GitHub.
+
+### 🧪 Redis Testing Checklist
 
 | Test Case | Expected Result |
 |---|---|
-| Fetch all notes | Returns notes list |
-| Fetch note by ID | Returns requested note |
-| Create note | Creates a new note |
-| Update note | Updates existing note |
-| Delete note | Deletes requested note |
-| Invalid note ID | Returns appropriate error |
-| Unauthorized mutation | Access denied |
+| First GET `/notes` | Data fetched from MySQL |
+| Second GET `/notes` | Data returned from Redis |
+| Cache expiration | Data fetched from MySQL again |
+| POST `/notes` | Existing cache invalidated |
+| PUT `/notes/:id` | Related cache invalidated |
+| DELETE `/notes/:id` | Related cache invalidated |
+| Redis connection failure | Appropriate error/fallback handling |
+
+### 📊 Performance Comparison
+
+Measure the API response time before and after Redis integration.
+
+| Metric | Without Redis | With Redis |
+|---|---|---|
+| Data Retrieval | MySQL query | Redis cache lookup |
+| Database Queries | Repeated queries | Reduced repeated queries |
+| Response Time | Measure actual result | Measure actual result |
+| Cache Invalidation | Not applicable | Automatic after modifications |
+
+*Note: Actual performance improvements depend on dataset size, network latency, Redis configuration, and database performance.*
 
 ### 🎯 Project Objectives
 
-- Understand GraphQL architecture.
-- Learn Apollo Server integration with Express.
-- Define GraphQL types and schemas.
-- Implement Queries and Mutations.
-- Develop GraphQL resolvers.
-- Integrate GraphQL with MySQL.
-- Reuse existing database service layers.
-- Connect React frontend using Apollo Client.
-- Test GraphQL operations using GraphQL Playground.
+- Understand Redis caching architecture.
+- Integrate Redis with Node.js and Express.js.
+- Learn ioredis configuration.
+- Implement TTL-based caching.
+- Reduce repeated database queries.
+- Implement cache invalidation.
+- Improve REST API response performance.
+- Measure API performance before and after caching.
+- Understand caching strategies in full-stack applications.
 
-### 🚀 GraphQL Integration Summary
+### 🚀 Redis Integration Summary
 
-**API Architecture:** GraphQL
+**Caching Technology:** Redis
 
-**GraphQL Server:** Apollo Server
+**Redis Client:** ioredis
 
 **Backend:** Node.js and Express.js
 
-**Frontend:** React.js
-
-**GraphQL Client:** Apollo Client
-
 **Database:** MySQL
 
-**Endpoint:** `/graphql`
+**Cache Key:** `notes:all`
 
-**Operations:** Queries and Mutations
+**Cache TTL:** 300 Seconds
 
-**API Testing:** GraphQL Playground / Apollo Sandbox
+**Cache Invalidation:** POST, PUT, DELETE
+
+**API Testing:** Postman
+
+**Performance Measurement:** Before and After Redis Caching
 
 ---
 
