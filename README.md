@@ -1,192 +1,230 @@
-## ⚡ Redis Caching Layer for Notes API
+## 🐳 Docker Compose – Full Application Stack Deployment
 
-The Notes Management API integrates Redis caching to improve API performance and reduce repeated database queries.
+The Notes Management Application supports containerized deployment using Docker Compose. It runs the complete application stack through three services: Node.js/Express API, MySQL database, and Redis caching server.
 
-Redis is used as an in-memory caching layer to store frequently accessed notes data. The application implements cache expiration using TTL (Time To Live) and cache invalidation whenever notes are created, updated, or deleted.
+Docker Compose manages service configuration, networking, environment variables, container startup, and health checks.
 
 ### ✨ Features
 
-- Redis caching integration
-- Fast data retrieval using Redis
-- Cache GET `/notes` API responses
-- TTL-based cache expiration
-- Automatic cache invalidation
-- Cache clearing after POST, PUT, and DELETE operations
-- Reduced database query execution
-- Improved API response time
-- Performance comparison before and after caching
+- Full application deployment using Docker Compose
+- Node.js and Express backend container
+- MySQL database container
+- Redis caching container
+- Automated container networking
+- Environment variable configuration using `.env`
+- Persistent MySQL database storage
+- Service dependency management
+- Container health checks
+- API connectivity verification
+- Redis and MySQL integration testing
 
 ### 🛠️ Technologies Used
 
+- Docker
+- Docker Compose
 - Node.js
 - Express.js
 - MySQL
 - Redis
 - ioredis
-- REST API
 - JavaScript
-- Postman
+- REST API
 
-### 📋 Redis Implementation Steps
+### 📋 Docker Compose Implementation Steps
 
-**Step 1: Install Redis Package and Configure Connection**
+**Step 1: Create docker-compose.yml with Three Services and Network**
 
-Install the ioredis package:
+Create a `docker-compose.yml` file in the project root directory.
+
+Define three services:
+
+1. `api` – Node.js and Express backend.
+2. `mysql` – MySQL database.
+3. `redis` – Redis caching server.
+
+Configure a shared Docker network so that all services can communicate with each other.
+
+**Step 2: Configure Environment Variables**
+
+Create a `.env` file to store database credentials and application configuration.
+
+Example:
+
+```env
+PORT=3000
+
+DB_HOST=mysql
+DB_PORT=3306
+DB_USER=notes_user
+DB_PASSWORD=your_secure_password
+DB_NAME=notes_db
+
+JWT_SECRET=your_secure_jwt_secret
+
+REDIS_URL=redis://redis:6379
+```
+
+Use Docker service names (`mysql` and `redis`) as hostnames instead of `localhost` when connecting between containers.
+
+**Step 3: Launch All Containers**
+
+Start the complete application stack:
 
 ```bash
-npm install ioredis
+docker compose up -d --build
 ```
 
-Create a Redis connection file named `redis.js`.
+Check running containers:
 
-Configure the Redis connection using environment variables.
+```bash
+docker compose ps
+```
+
+View application logs:
+
+```bash
+docker compose logs -f
+```
+
+Stop all services:
+
+```bash
+docker compose down
+```
+
+**Step 4: Test API Endpoints and Service Connectivity**
+
+Verify that the backend can communicate with MySQL and Redis.
+
+Test the following:
+
+- Backend server availability.
+- MySQL database connection.
+- Redis connection.
+- Notes API GET endpoint.
+- Notes API POST endpoint.
+- JWT authentication.
+- Redis caching functionality.
 
 Example:
 
-```javascript
-const Redis = require("ioredis");
-
-const redis = new Redis(process.env.REDIS_URL);
-
-redis.on("connect", () => {
-    console.log("Redis connected successfully");
-});
-
-redis.on("error", (error) => {
-    console.error("Redis connection error:", error);
-});
-
-module.exports = redis;
+```bash
+curl http://localhost:3000/notes
 ```
 
-**Step 2: Cache GET `/notes` Results in Redis with TTL**
+For protected endpoints, include a valid JWT token in the Authorization header.
 
-Implement caching for the GET `/notes` endpoint.
+**Step 5: Add Healthchecks for Each Service**
 
-The caching process:
+Configure health checks for the API, MySQL, and Redis services.
 
-1. Check whether notes data exists in Redis.
-2. If cached data exists, return it directly.
-3. If cached data does not exist, fetch notes from MySQL.
-4. Store the result in Redis.
-5. Set an expiration time using TTL.
+Health checks help Docker identify whether a service is ready to accept requests.
 
-Example:
+### 📂 Docker Compose Configuration
 
-```javascript
-const redis = require("./redis");
+Create `docker-compose.yml`:
 
-app.get("/notes", async (req, res) => {
-    try {
-        const cacheKey = "notes:all";
+```yaml
+services:
+  api:
+    build: .
+    container_name: notes-api
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - notes-network
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
 
-        const cachedNotes = await redis.get(cacheKey);
+  mysql:
+    image: mysql:8.0
+    container_name: notes-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - notes-network
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
-        if (cachedNotes) {
-            return res.json({
-                source: "Redis Cache",
-                data: JSON.parse(cachedNotes)
-            });
-        }
+  redis:
+    image: redis:7-alpine
+    container_name: notes-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - notes-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-        const [notes] = await db.query(
-            "SELECT * FROM notes"
-        );
+volumes:
+  mysql-data:
+  redis-data:
 
-        await redis.set(
-            cacheKey,
-            JSON.stringify(notes),
-            "EX",
-            300
-        );
-
-        res.json({
-            source: "MySQL Database",
-            data: notes
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            message: "Failed to fetch notes"
-        });
-    }
-});
+networks:
+  notes-network:
+    driver: bridge
 ```
 
-The cache expiration time is set to 300 seconds (5 minutes).
+### ⚙️ Updated Environment Configuration
 
-**Step 3: Implement Cache Invalidation**
+Add the following variables to `.env`:
 
-Whenever notes are created, updated, or deleted, the related Redis cache must be cleared.
+```env
+PORT=3000
 
-Cache invalidation ensures that users receive updated data instead of outdated cached responses.
+DB_HOST=mysql
+DB_PORT=3306
+DB_USER=notes_user
+DB_PASSWORD=your_secure_password
+DB_ROOT_PASSWORD=your_root_password
+DB_NAME=notes_db
 
-Implement cache deletion after successful database operations:
+JWT_SECRET=your_secure_jwt_secret
 
-```javascript
-await redis.del("notes:all");
+REDIS_URL=redis://redis:6379
 ```
 
-Apply cache invalidation to:
+**Important:** Add `.env` to `.gitignore`. Do not upload database credentials or JWT secrets to GitHub.
 
-| Operation | Method | Cache Action |
-|---|---|---|
-| Create Note | POST | Delete `notes:all` |
-| Update Note | PUT | Delete `notes:all` |
-| Delete Note | DELETE | Delete `notes:all` |
-
-If individual notes are also cached, invalidate their corresponding keys as well.
-
-**Step 4: Measure API Response Times**
-
-Compare API response times before and after implementing Redis caching.
-
-Measure the following:
-
-- GET `/notes` without caching.
-- GET `/notes` with Redis caching.
-- Database query execution time.
-- Redis cache retrieval time.
-
-Use Postman or another API testing tool to measure response times.
-
-Example comparison:
-
-| Test | Data Source | Expected Performance |
-|---|---|---|
-| First GET request | MySQL | Database query required |
-| Second GET request | Redis | Faster cached response |
-| GET after cache expiration | MySQL | Database query required |
-| GET after cache invalidation | MySQL | Fetch updated data |
-
-**Step 5: Document Caching Strategy**
-
-Document the Redis configuration, caching mechanism, TTL, invalidation strategy, and performance comparison in the README file.
-
-### 🔗 Redis Cache Strategy
-
-| API Endpoint | Cache Strategy |
-|---|---|
-| GET `/notes` | Read from Redis or MySQL |
-| POST `/notes` | Invalidate notes cache |
-| PUT `/notes/:id` | Invalidate related cache |
-| DELETE `/notes/:id` | Invalidate related cache |
-
-**Cache Configuration:**
-
-- Cache Provider: Redis
-- Redis Client: ioredis
-- Cache Key: `notes:all`
-- Cache Expiration: 300 seconds
-- Invalidation Strategy: Delete cache after successful database modifications
-
-### 📂 Updated Project Structure
+### 📂 Project Structure
 
 ```text
 notes-api/
-│
-├── config/
-│   └── redis.js
 │
 ├── middleware/
 │   └── authMiddleware.js
@@ -205,93 +243,88 @@ notes-api/
 ├── sockets/
 │   └── socketHandler.js
 │
-├── db.js
-├── redis.js
-├── server.js
+├── Dockerfile
+├── docker-compose.yml
+├── .dockerignore
 ├── .env
 ├── .env.example
 ├── .gitignore
+├── db.js
+├── redis.js
+├── server.js
 ├── package.json
 └── README.md
 ```
 
-### ⚙️ Environment Configuration
+### 🩺 Healthcheck Configuration
 
-Add Redis configuration to the `.env` file:
+| Service | Healthcheck | Expected Result |
+|---|---|---|
+| API | `/health` endpoint | HTTP 200 |
+| MySQL | `mysqladmin ping` | Database ready |
+| Redis | `redis-cli ping` | PONG |
 
-```env
-PORT=3000
+The Express application must implement a `/health` endpoint that returns HTTP 200 when the application is ready.
 
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=notes_db
-
-JWT_SECRET=your_secure_secret_key
-
-REDIS_URL=redis://localhost:6379
-```
-
-For production, configure the Redis connection URL provided by your Redis hosting provider.
-
-Never commit `.env` or sensitive connection credentials to GitHub.
-
-### 🧪 Redis Testing Checklist
+### 🧪 Docker Compose Testing Checklist
 
 | Test Case | Expected Result |
 |---|---|
-| First GET `/notes` | Data fetched from MySQL |
-| Second GET `/notes` | Data returned from Redis |
-| Cache expiration | Data fetched from MySQL again |
-| POST `/notes` | Existing cache invalidated |
-| PUT `/notes/:id` | Related cache invalidated |
-| DELETE `/notes/:id` | Related cache invalidated |
-| Redis connection failure | Appropriate error/fallback handling |
-
-### 📊 Performance Comparison
-
-Measure the API response time before and after Redis integration.
-
-| Metric | Without Redis | With Redis |
-|---|---|---|
-| Data Retrieval | MySQL query | Redis cache lookup |
-| Database Queries | Repeated queries | Reduced repeated queries |
-| Response Time | Measure actual result | Measure actual result |
-| Cache Invalidation | Not applicable | Automatic after modifications |
-
-*Note: Actual performance improvements depend on dataset size, network latency, Redis configuration, and database performance.*
+| Start Docker Compose | All containers start |
+| API connection | Backend accessible on port 3000 |
+| MySQL connection | Database connection successful |
+| Redis connection | Redis responds with PONG |
+| GET `/notes` | Notes retrieved successfully |
+| POST `/notes` | New note created |
+| Redis caching | Cached data retrieved |
+| API healthcheck | Healthy |
+| MySQL healthcheck | Healthy |
+| Redis healthcheck | Healthy |
 
 ### 🎯 Project Objectives
 
-- Understand Redis caching architecture.
-- Integrate Redis with Node.js and Express.js.
-- Learn ioredis configuration.
-- Implement TTL-based caching.
-- Reduce repeated database queries.
-- Implement cache invalidation.
-- Improve REST API response performance.
-- Measure API performance before and after caching.
-- Understand caching strategies in full-stack applications.
+- Understand Docker Compose architecture.
+- Containerize a complete full-stack application.
+- Configure multiple Docker services.
+- Connect Node.js with MySQL and Redis.
+- Manage environment variables securely.
+- Configure Docker networking.
+- Implement persistent database storage.
+- Configure service health checks.
+- Test container-to-container connectivity.
+- Deploy and manage multi-container applications.
 
-### 🚀 Redis Integration Summary
+### 🚀 Docker Compose Summary
 
-**Caching Technology:** Redis
+**Containerization:** Docker
 
-**Redis Client:** ioredis
+**Orchestration:** Docker Compose
 
-**Backend:** Node.js and Express.js
+**Backend Service:** Node.js and Express.js
 
-**Database:** MySQL
+**Database Service:** MySQL 8.0
 
-**Cache Key:** `notes:all`
+**Caching Service:** Redis 7
 
-**Cache TTL:** 300 Seconds
+**Networking:** Docker Bridge Network
 
-**Cache Invalidation:** POST, PUT, DELETE
+**Persistent Storage:** Docker Volumes
 
-**API Testing:** Postman
+**Configuration:** Environment Variables
 
-**Performance Measurement:** Before and After Redis Caching
+**Health Monitoring:** Docker Healthchecks
+
+**Startup Command:**
+
+```bash
+docker compose up -d --build
+```
+
+**Container Status:**
+
+```bash
+docker compose ps
+```
 
 ---
 
