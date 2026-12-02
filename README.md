@@ -1,230 +1,266 @@
-## 🐳 Docker Compose – Full Application Stack Deployment
+## 🔐 Environment Variables and Secrets Management
 
-The Notes Management Application supports containerized deployment using Docker Compose. It runs the complete application stack through three services: Node.js/Express API, MySQL database, and Redis caching server.
+The Notes Management Application uses environment variables to manage sensitive information and application configuration securely.
 
-Docker Compose manages service configuration, networking, environment variables, container startup, and health checks.
+Database credentials, JWT secrets, and Redis connection URLs are stored in a `.env` file instead of being hard-coded in source code.
+
+The application uses the `dotenv` package to load environment variables through `process.env`.
 
 ### ✨ Features
 
-- Full application deployment using Docker Compose
-- Node.js and Express backend container
-- MySQL database container
-- Redis caching container
-- Automated container networking
-- Environment variable configuration using `.env`
-- Persistent MySQL database storage
-- Service dependency management
-- Container health checks
-- API connectivity verification
-- Redis and MySQL integration testing
+- Centralized environment configuration
+- Secure database credentials management
+- JWT secret management
+- Redis connection URL configuration
+- Environment variable loading using dotenv
+- Removal of hard-coded secrets
+- `.env` file protection using `.gitignore`
+- Support for local and Docker environments
+- Improved application security and maintainability
 
 ### 🛠️ Technologies Used
 
-- Docker
-- Docker Compose
 - Node.js
 - Express.js
+- dotenv
 - MySQL
 - Redis
-- ioredis
-- JavaScript
-- REST API
+- Docker
+- Docker Compose
+- JSON Web Token (JWT)
 
-### 📋 Docker Compose Implementation Steps
+### 📋 Implementation Steps
 
-**Step 1: Create docker-compose.yml with Three Services and Network**
+**Step 1: Create a `.env` File**
 
-Create a `docker-compose.yml` file in the project root directory.
+Create a `.env` file in the project root directory.
 
-Define three services:
+Add the following configuration:
 
-1. `api` – Node.js and Express backend.
-2. `mysql` – MySQL database.
-3. `redis` – Redis caching server.
+```env
+# Application Configuration
+PORT=3000
+NODE_ENV=development
 
-Configure a shared Docker network so that all services can communicate with each other.
+# MySQL Database Configuration
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=your_database_password
+DB_NAME=notes_db
 
-**Step 2: Configure Environment Variables**
+# JWT Authentication
+JWT_SECRET=your_secure_jwt_secret
+JWT_EXPIRES_IN=1h
 
-Create a `.env` file to store database credentials and application configuration.
+# Redis Configuration
+REDIS_URL=redis://localhost:6379
+```
 
-Example:
+Replace the example credentials with your actual configuration values.
+
+**Step 2: Install and Configure dotenv**
+
+Install the dotenv package:
+
+```bash
+npm install dotenv
+```
+
+Load environment variables at the beginning of `server.js`:
+
+```javascript
+require("dotenv").config();
+
+const PORT = process.env.PORT || 3000;
+```
+
+Access configuration values using `process.env`.
+
+**Step 3: Remove Hard-Coded Secrets**
+
+Update application files to use environment variables instead of hard-coded credentials.
+
+Example MySQL configuration:
+
+```javascript
+const mysql = require("mysql2/promise");
+
+const db = mysql.createPool({
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME
+});
+
+module.exports = db;
+```
+
+Example JWT configuration:
+
+```javascript
+const jwt = require("jsonwebtoken");
+
+const token = jwt.sign(
+    { id: user.id },
+    process.env.JWT_SECRET,
+    {
+        expiresIn: process.env.JWT_EXPIRES_IN || "1h"
+    }
+);
+```
+
+Example Redis configuration:
+
+```javascript
+const Redis = require("ioredis");
+
+const redis = new Redis(process.env.REDIS_URL);
+
+module.exports = redis;
+```
+
+**Step 4: Add `.env` to `.gitignore`**
+
+Create or update the `.gitignore` file.
+
+```gitignore
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+
+# Coverage reports
+coverage/
+
+# Logs
+*.log
+```
+
+This prevents sensitive environment configuration from being committed to GitHub.
+
+Create a `.env.example` file containing variable names and placeholder values:
 
 ```env
 PORT=3000
+NODE_ENV=development
 
-DB_HOST=mysql
+DB_HOST=localhost
 DB_PORT=3306
-DB_USER=notes_user
-DB_PASSWORD=your_secure_password
+DB_USER=your_database_user
+DB_PASSWORD=your_database_password
 DB_NAME=notes_db
 
-JWT_SECRET=your_secure_jwt_secret
+JWT_SECRET=your_jwt_secret
+JWT_EXPIRES_IN=1h
 
-REDIS_URL=redis://redis:6379
+REDIS_URL=redis://localhost:6379
 ```
 
-Use Docker service names (`mysql` and `redis`) as hostnames instead of `localhost` when connecting between containers.
+**Step 5: Test Local and Docker Environments**
 
-**Step 3: Launch All Containers**
+Verify that the application works correctly in both environments.
 
-Start the complete application stack:
+Local environment:
+
+```bash
+npm install
+npm start
+```
+
+Docker environment:
 
 ```bash
 docker compose up -d --build
 ```
 
-Check running containers:
+Verify the following:
 
-```bash
-docker compose ps
-```
+- MySQL connection works.
+- Redis connection works.
+- JWT authentication works.
+- Notes CRUD endpoints work.
+- Environment variables load correctly.
+- No hard-coded credentials remain.
+- Application starts successfully in both environments.
 
-View application logs:
+### ⚙️ Environment Configuration Reference
 
-```bash
-docker compose logs -f
-```
+| Variable | Purpose |
+|---|---|
+| `PORT` | Express server port |
+| `NODE_ENV` | Application environment |
+| `DB_HOST` | MySQL hostname |
+| `DB_PORT` | MySQL port |
+| `DB_USER` | Database username |
+| `DB_PASSWORD` | Database password |
+| `DB_NAME` | Database name |
+| `JWT_SECRET` | JWT signing secret |
+| `JWT_EXPIRES_IN` | JWT token expiration |
+| `REDIS_URL` | Redis connection URL |
 
-Stop all services:
+### 🐳 Docker Environment Configuration
 
-```bash
-docker compose down
-```
-
-**Step 4: Test API Endpoints and Service Connectivity**
-
-Verify that the backend can communicate with MySQL and Redis.
-
-Test the following:
-
-- Backend server availability.
-- MySQL database connection.
-- Redis connection.
-- Notes API GET endpoint.
-- Notes API POST endpoint.
-- JWT authentication.
-- Redis caching functionality.
-
-Example:
-
-```bash
-curl http://localhost:3000/notes
-```
-
-For protected endpoints, include a valid JWT token in the Authorization header.
-
-**Step 5: Add Healthchecks for Each Service**
-
-Configure health checks for the API, MySQL, and Redis services.
-
-Health checks help Docker identify whether a service is ready to accept requests.
-
-### 📂 Docker Compose Configuration
-
-Create `docker-compose.yml`:
-
-```yaml
-services:
-  api:
-    build: .
-    container_name: notes-api
-    ports:
-      - "3000:3000"
-    env_file:
-      - .env
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - notes-network
-    healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-
-  mysql:
-    image: mysql:8.0
-    container_name: notes-mysql
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${DB_NAME}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-    ports:
-      - "3306:3306"
-    volumes:
-      - mysql-data:/var/lib/mysql
-    networks:
-      - notes-network
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
-  redis:
-    image: redis:7-alpine
-    container_name: notes-redis
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis-data:/data
-    networks:
-      - notes-network
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-volumes:
-  mysql-data:
-  redis-data:
-
-networks:
-  notes-network:
-    driver: bridge
-```
-
-### ⚙️ Updated Environment Configuration
-
-Add the following variables to `.env`:
+When running through Docker Compose, update the database and Redis hostnames to match the Docker service names.
 
 ```env
 PORT=3000
+NODE_ENV=production
 
 DB_HOST=mysql
 DB_PORT=3306
 DB_USER=notes_user
 DB_PASSWORD=your_secure_password
-DB_ROOT_PASSWORD=your_root_password
 DB_NAME=notes_db
 
 JWT_SECRET=your_secure_jwt_secret
+JWT_EXPIRES_IN=1h
 
 REDIS_URL=redis://redis:6379
 ```
 
-**Important:** Add `.env` to `.gitignore`. Do not upload database credentials or JWT secrets to GitHub.
+Docker Compose should load the environment configuration using `env_file` or explicitly mapped environment variables.
 
-### 📂 Project Structure
+### 🔒 Security Best Practices
+
+- Never hard-code database passwords.
+- Never hard-code JWT secrets.
+- Never commit `.env` files to GitHub.
+- Use strong and unique JWT secrets.
+- Keep `.env.example` free from real credentials.
+- Validate required environment variables during application startup.
+- Use separate configuration values for development and production.
+- Rotate credentials if they are accidentally exposed.
+- Store production secrets in the hosting platform's environment settings.
+
+### 🧪 Environment Configuration Testing
+
+| Test Case | Expected Result |
+|---|---|
+| Load `.env` file | Variables accessible through `process.env` |
+| MySQL configuration | Database connects successfully |
+| Redis configuration | Redis connects successfully |
+| JWT configuration | Token generated successfully |
+| Missing JWT secret | Application reports configuration error |
+| Git status check | `.env` not tracked |
+| Local application | Starts successfully |
+| Docker application | Starts successfully |
+
+### 📂 Updated Project Structure
 
 ```text
 notes-api/
+│
+├── config/
+│   ├── redis.js
+│   └── database.js
 │
 ├── middleware/
 │   └── authMiddleware.js
@@ -256,75 +292,37 @@ notes-api/
 └── README.md
 ```
 
-### 🩺 Healthcheck Configuration
-
-| Service | Healthcheck | Expected Result |
-|---|---|---|
-| API | `/health` endpoint | HTTP 200 |
-| MySQL | `mysqladmin ping` | Database ready |
-| Redis | `redis-cli ping` | PONG |
-
-The Express application must implement a `/health` endpoint that returns HTTP 200 when the application is ready.
-
-### 🧪 Docker Compose Testing Checklist
-
-| Test Case | Expected Result |
-|---|---|
-| Start Docker Compose | All containers start |
-| API connection | Backend accessible on port 3000 |
-| MySQL connection | Database connection successful |
-| Redis connection | Redis responds with PONG |
-| GET `/notes` | Notes retrieved successfully |
-| POST `/notes` | New note created |
-| Redis caching | Cached data retrieved |
-| API healthcheck | Healthy |
-| MySQL healthcheck | Healthy |
-| Redis healthcheck | Healthy |
-
 ### 🎯 Project Objectives
 
-- Understand Docker Compose architecture.
-- Containerize a complete full-stack application.
-- Configure multiple Docker services.
-- Connect Node.js with MySQL and Redis.
-- Manage environment variables securely.
-- Configure Docker networking.
-- Implement persistent database storage.
-- Configure service health checks.
-- Test container-to-container connectivity.
-- Deploy and manage multi-container applications.
+- Understand environment variable management.
+- Learn dotenv configuration.
+- Secure database credentials.
+- Manage JWT secrets safely.
+- Configure Redis connections.
+- Remove hard-coded configuration values.
+- Protect sensitive files using `.gitignore`.
+- Configure local and Docker environments.
+- Improve application security and maintainability.
 
-### 🚀 Docker Compose Summary
+### 🚀 Configuration Summary
 
-**Containerization:** Docker
+**Configuration Management:** Environment Variables
 
-**Orchestration:** Docker Compose
+**Environment Package:** dotenv
 
-**Backend Service:** Node.js and Express.js
+**Database:** MySQL
 
-**Database Service:** MySQL 8.0
+**Authentication:** JWT
 
-**Caching Service:** Redis 7
+**Caching:** Redis
 
-**Networking:** Docker Bridge Network
+**Containerization:** Docker and Docker Compose
 
-**Persistent Storage:** Docker Volumes
+**Secret Storage:** `.env`
 
-**Configuration:** Environment Variables
+**Example Configuration:** `.env.example`
 
-**Health Monitoring:** Docker Healthchecks
-
-**Startup Command:**
-
-```bash
-docker compose up -d --build
-```
-
-**Container Status:**
-
-```bash
-docker compose ps
-```
+**Version Control Protection:** `.gitignore`
 
 ---
 
