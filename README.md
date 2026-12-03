@@ -1,328 +1,259 @@
-## 🔐 Environment Variables and Secrets Management
+## 🧪 React Component Testing Using Jest and React Testing Library
 
-The Notes Management Application uses environment variables to manage sensitive information and application configuration securely.
+The Notes Management Application includes an automated frontend testing suite using Jest and React Testing Library (RTL).
 
-Database credentials, JWT secrets, and Redis connection URLs are stored in a `.env` file instead of being hard-coded in source code.
+The testing suite focuses on verifying the functionality of major React components, including AddNoteForm, EditNoteModal, and NotesList.
 
-The application uses the `dotenv` package to load environment variables through `process.env`.
+API requests are mocked using Mock Service Worker (MSW) or jest-fetch-mock to test frontend components independently of the actual backend.
 
-### ✨ Features
+### ✨ Testing Features
 
-- Centralized environment configuration
-- Secure database credentials management
-- JWT secret management
-- Redis connection URL configuration
-- Environment variable loading using dotenv
-- Removal of hard-coded secrets
-- `.env` file protection using `.gitignore`
-- Support for local and Docker environments
-- Improved application security and maintainability
+- Automated React component testing
+- Jest testing framework
+- React Testing Library integration
+- AddNoteForm component testing
+- EditNoteModal component testing
+- NotesList component testing
+- API request mocking
+- User interaction testing
+- Loading and error state testing
+- Test coverage reporting
+- CI integration using npm test script
 
 ### 🛠️ Technologies Used
 
-- Node.js
-- Express.js
-- dotenv
-- MySQL
-- Redis
-- Docker
-- Docker Compose
-- JSON Web Token (JWT)
+- React.js
+- JavaScript
+- Jest
+- React Testing Library
+- @testing-library/jest-dom
+- @testing-library/user-event
+- Mock Service Worker (MSW) / jest-fetch-mock
+- npm
+- GitHub Actions
 
-### 📋 Implementation Steps
+### 📋 React Testing Implementation Steps
 
-**Step 1: Create a `.env` File**
+**Step 1: Set Up Jest and React Testing Library**
 
-Create a `.env` file in the project root directory.
-
-Add the following configuration:
-
-```env
-# Application Configuration
-PORT=3000
-NODE_ENV=development
-
-# MySQL Database Configuration
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_database_password
-DB_NAME=notes_db
-
-# JWT Authentication
-JWT_SECRET=your_secure_jwt_secret
-JWT_EXPIRES_IN=1h
-
-# Redis Configuration
-REDIS_URL=redis://localhost:6379
-```
-
-Replace the example credentials with your actual configuration values.
-
-**Step 2: Install and Configure dotenv**
-
-Install the dotenv package:
+Install the required dependencies:
 
 ```bash
-npm install dotenv
+npm install --save-dev jest @testing-library/react @testing-library/jest-dom @testing-library/user-event jest-environment-jsdom
 ```
 
-Load environment variables at the beginning of `server.js`:
+Configure Jest in `package.json`:
+
+```json
+{
+  "scripts": {
+    "test": "jest --coverage --watchAll=false"
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "setupFilesAfterEnv": [
+      "<rootDir>/src/setupTests.js"
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.{js,jsx}",
+      "!src/main.jsx"
+    ]
+  }
+}
+```
+
+Create `src/setupTests.js`:
 
 ```javascript
-require("dotenv").config();
-
-const PORT = process.env.PORT || 3000;
+import "@testing-library/jest-dom";
 ```
 
-Access configuration values using `process.env`.
+**Note:** If the project uses Vite, configure Jest separately from Vite. Ensure Babel or another suitable transformer is configured for JSX and ES modules.
 
-**Step 3: Remove Hard-Coded Secrets**
+**Step 2: Write Tests for Major React Components**
 
-Update application files to use environment variables instead of hard-coded credentials.
+Create test files for the following components:
 
-Example MySQL configuration:
+**1. AddNoteForm**
 
-```javascript
-const mysql = require("mysql2/promise");
+Test cases:
+- Render the note creation form.
+- Enter note title and content.
+- Submit valid note details.
+- Display validation errors.
+- Handle API errors.
 
-const db = mysql.createPool({
-    host: process.env.DB_HOST,
-    port: process.env.DB_PORT,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME
-});
+**2. EditNoteModal**
 
-module.exports = db;
-```
+Test cases:
+- Render the edit modal.
+- Display existing note details.
+- Update note title and content.
+- Submit updated information.
+- Close the modal.
+- Handle update errors.
 
-Example JWT configuration:
+**3. NotesList**
 
-```javascript
-const jwt = require("jsonwebtoken");
+Test cases:
+- Display the list of notes.
+- Render individual note details.
+- Display loading indicators.
+- Display error messages.
+- Handle an empty notes list.
+- Verify edit and delete interactions.
 
-const token = jwt.sign(
-    { id: user.id },
-    process.env.JWT_SECRET,
-    {
-        expiresIn: process.env.JWT_EXPIRES_IN || "1h"
-    }
-);
-```
+**Step 3: Mock API Calls Using MSW or jest-fetch-mock**
 
-Example Redis configuration:
+Mock API requests to avoid depending on a running backend during frontend tests.
 
-```javascript
-const Redis = require("ioredis");
-
-const redis = new Redis(process.env.REDIS_URL);
-
-module.exports = redis;
-```
-
-**Step 4: Add `.env` to `.gitignore`**
-
-Create or update the `.gitignore` file.
-
-```gitignore
-# Environment variables
-.env
-.env.*
-!.env.example
-
-# Dependencies
-node_modules/
-
-# Build files
-dist/
-
-# Coverage reports
-coverage/
-
-# Logs
-*.log
-```
-
-This prevents sensitive environment configuration from being committed to GitHub.
-
-Create a `.env.example` file containing variable names and placeholder values:
-
-```env
-PORT=3000
-NODE_ENV=development
-
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=your_database_user
-DB_PASSWORD=your_database_password
-DB_NAME=notes_db
-
-JWT_SECRET=your_jwt_secret
-JWT_EXPIRES_IN=1h
-
-REDIS_URL=redis://localhost:6379
-```
-
-**Step 5: Test Local and Docker Environments**
-
-Verify that the application works correctly in both environments.
-
-Local environment:
+Install MSW:
 
 ```bash
-npm install
-npm start
+npm install --save-dev msw
 ```
 
-Docker environment:
+Use MSW handlers to simulate API responses for:
+
+- GET `/notes`
+- POST `/notes`
+- PUT `/notes/:id`
+- DELETE `/notes/:id`
+
+Mock successful responses, failed requests, and loading scenarios.
+
+**Step 4: Run Tests and Achieve High Coverage**
+
+Execute the React component test suite:
 
 ```bash
-docker compose up -d --build
+npm test
 ```
 
-Verify the following:
+Generate coverage reports:
 
-- MySQL connection works.
-- Redis connection works.
-- JWT authentication works.
-- Notes CRUD endpoints work.
-- Environment variables load correctly.
-- No hard-coded credentials remain.
-- Application starts successfully in both environments.
-
-### ⚙️ Environment Configuration Reference
-
-| Variable | Purpose |
-|---|---|
-| `PORT` | Express server port |
-| `NODE_ENV` | Application environment |
-| `DB_HOST` | MySQL hostname |
-| `DB_PORT` | MySQL port |
-| `DB_USER` | Database username |
-| `DB_PASSWORD` | Database password |
-| `DB_NAME` | Database name |
-| `JWT_SECRET` | JWT signing secret |
-| `JWT_EXPIRES_IN` | JWT token expiration |
-| `REDIS_URL` | Redis connection URL |
-
-### 🐳 Docker Environment Configuration
-
-When running through Docker Compose, update the database and Redis hostnames to match the Docker service names.
-
-```env
-PORT=3000
-NODE_ENV=production
-
-DB_HOST=mysql
-DB_PORT=3306
-DB_USER=notes_user
-DB_PASSWORD=your_secure_password
-DB_NAME=notes_db
-
-JWT_SECRET=your_secure_jwt_secret
-JWT_EXPIRES_IN=1h
-
-REDIS_URL=redis://redis:6379
+```bash
+npm test -- --coverage
 ```
 
-Docker Compose should load the environment configuration using `env_file` or explicitly mapped environment variables.
+Measure the following coverage metrics:
 
-### 🔒 Security Best Practices
+- Statement coverage
+- Branch coverage
+- Function coverage
+- Line coverage
 
-- Never hard-code database passwords.
-- Never hard-code JWT secrets.
-- Never commit `.env` files to GitHub.
-- Use strong and unique JWT secrets.
-- Keep `.env.example` free from real credentials.
-- Validate required environment variables during application startup.
-- Use separate configuration values for development and production.
-- Rotate credentials if they are accidentally exposed.
-- Store production secrets in the hosting platform's environment settings.
+Focus on meaningful test coverage for the major React components and their user interactions.
 
-### 🧪 Environment Configuration Testing
+**Step 5: Add Test Script for CI Integration**
 
-| Test Case | Expected Result |
-|---|---|
-| Load `.env` file | Variables accessible through `process.env` |
-| MySQL configuration | Database connects successfully |
-| Redis configuration | Redis connects successfully |
-| JWT configuration | Token generated successfully |
-| Missing JWT secret | Application reports configuration error |
-| Git status check | `.env` not tracked |
-| Local application | Starts successfully |
-| Docker application | Starts successfully |
+Add a test script to `package.json`:
 
-### 📂 Updated Project Structure
+```json
+{
+  "scripts": {
+    "test": "jest --coverage --watchAll=false",
+    "test:ci": "jest --coverage --watchAll=false --ci"
+  }
+}
+```
+
+Use the following command in the GitHub Actions workflow:
+
+```yaml
+- name: Run React Tests
+  run: npm run test:ci
+```
+
+The CI workflow should fail when tests fail, helping maintain frontend code quality.
+
+### 📂 Updated Test Project Structure
 
 ```text
-notes-api/
+frontend/
 │
-├── config/
-│   ├── redis.js
-│   └── database.js
+├── src/
+│   ├── components/
+│   │   ├── AddNoteForm.jsx
+│   │   ├── EditNoteModal.jsx
+│   │   └── NotesList.jsx
+│   │
+│   ├── __tests__/
+│   │   ├── AddNoteForm.test.jsx
+│   │   ├── EditNoteModal.test.jsx
+│   │   └── NotesList.test.jsx
+│   │
+│   ├── mocks/
+│   │   ├── handlers.js
+│   │   └── server.js
+│   │
+│   ├── setupTests.js
+│   ├── App.jsx
+│   └── main.jsx
 │
-├── middleware/
-│   └── authMiddleware.js
-│
-├── routes/
-│   ├── authRoutes.js
-│   └── notesRoutes.js
-│
-├── services/
-│   └── notesService.js
-│
-├── graphql/
-│   ├── typeDefs.js
-│   └── resolvers.js
-│
-├── sockets/
-│   └── socketHandler.js
-│
-├── Dockerfile
-├── docker-compose.yml
-├── .dockerignore
-├── .env
-├── .env.example
-├── .gitignore
-├── db.js
-├── redis.js
-├── server.js
 ├── package.json
-└── README.md
+└── vite.config.mjs
 ```
+
+### 🧪 Component Testing Checklist
+
+| Component | Test Case | Expected Result |
+|---|---|---|
+| AddNoteForm | Render form | Form displayed |
+| AddNoteForm | Submit valid data | Note created |
+| AddNoteForm | Invalid input | Validation error |
+| EditNoteModal | Display existing note | Note details displayed |
+| EditNoteModal | Update note | Updated information displayed |
+| EditNoteModal | Close modal | Modal closed |
+| NotesList | Fetch notes | Notes displayed |
+| NotesList | Empty response | Empty state displayed |
+| NotesList | API failure | Error message displayed |
+| NotesList | Loading state | Loading indicator displayed |
+
+### 📊 Test Coverage
+
+Jest generates a coverage report to measure how effectively the React components are tested.
+
+Run:
+
+```bash
+npm run test:ci
+```
+
+The generated coverage report is available in the `coverage/` directory.
 
 ### 🎯 Project Objectives
 
-- Understand environment variable management.
-- Learn dotenv configuration.
-- Secure database credentials.
-- Manage JWT secrets safely.
-- Configure Redis connections.
-- Remove hard-coded configuration values.
-- Protect sensitive files using `.gitignore`.
-- Configure local and Docker environments.
-- Improve application security and maintainability.
+- Understand React component testing.
+- Learn Jest testing framework.
+- Implement React Testing Library.
+- Test AddNoteForm, EditNoteModal, and NotesList.
+- Mock API requests using MSW.
+- Verify user interactions.
+- Test loading and error states.
+- Generate test coverage reports.
+- Integrate frontend tests with CI workflows.
+- Improve frontend application reliability.
 
-### 🚀 Configuration Summary
+### 🚀 React Testing Summary
 
-**Configuration Management:** Environment Variables
+**Testing Framework:** Jest
 
-**Environment Package:** dotenv
+**Testing Library:** React Testing Library
 
-**Database:** MySQL
+**DOM Assertions:** jest-dom
 
-**Authentication:** JWT
+**User Interaction:** user-event
 
-**Caching:** Redis
+**API Mocking:** MSW / jest-fetch-mock
 
-**Containerization:** Docker and Docker Compose
+**Tested Components:** AddNoteForm, EditNoteModal, NotesList
 
-**Secret Storage:** `.env`
+**Coverage:** Statements, Branches, Functions, Lines
 
-**Example Configuration:** `.env.example`
+**CI Integration:** GitHub Actions
 
-**Version Control Protection:** `.gitignore`
+**Test Command:** `npm run test:ci`
 
 ---
 
