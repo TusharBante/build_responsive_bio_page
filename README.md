@@ -1,220 +1,249 @@
-## 🚀 Production Deployment – Heroku Configuration and Live API Verification
+## 🌐 Frontend Deployment on Vercel with Live Heroku API Integration
 
-The Notes Management Application supports production deployment using Heroku. The application uses environment variables to manage production configuration, database credentials, JWT authentication secrets, and Redis connections.
+The Notes Management Application frontend is deployed on Vercel and connected to the live backend API hosted on Heroku.
 
-The deployment process includes application configuration, automated builds, database migrations, and live API verification.
+This deployment setup enables users to access the React application through a public URL while communicating with the production Express.js backend.
+
+The deployment process includes production build verification, Vercel deployment, environment variable configuration, end-to-end testing, and production issue monitoring.
 
 ### ✨ Deployment Features
 
-- Production environment configuration
-- Heroku application deployment
-- MySQL database integration
-- Redis caching integration
-- JWT secret configuration
+- React frontend production build
+- Vercel hosting integration
+- Heroku backend API integration
+- Production API URL configuration
 - Environment variable management
-- Automated application builds
-- Database migrations and seeding
-- Live REST API testing
-- Production API verification
+- Login and authentication testing
+- Notes CRUD functionality testing
+- End-to-end application verification
+- CORS configuration
+- Deployment and runtime log monitoring
 
 ### 🛠️ Technologies Used
 
+- React.js
+- Vite
+- JavaScript
 - Node.js
 - Express.js
 - Heroku
-- MySQL
-- Redis
+- Vercel
 - JWT Authentication
-- Git
-- GitHub
 - REST API
-- Postman
-- cURL
+- GitHub
 
-### 📋 Production Deployment Steps
+### 📋 Frontend Deployment Steps
 
-**Step 1: Create a Heroku App and Configure Database**
+**Step 1: Run Production Build Locally**
 
-Create a new Heroku application.
-
-```bash
-heroku login
-heroku create your-notes-app
-```
-
-Configure a MySQL database using an external database provider or an available Heroku-compatible database add-on.
-
-Obtain the production database connection URL.
-
-**Step 2: Configure Production Environment Variables**
-
-Set the required environment variables in Heroku.
+Verify that the React application builds successfully before deployment.
 
 ```bash
-heroku config:set NODE_ENV=production
-
-heroku config:set JWT_SECRET=your_secure_jwt_secret
-
-heroku config:set REDIS_URL=your_redis_connection_url
-
-heroku config:set DATABASE_URL=your_mysql_database_url
+npm install
+npm run build
 ```
 
-If the application uses separate MySQL variables instead of `DATABASE_URL`, configure:
+For a Vite application, the production build is generated inside the `dist/` directory.
+
+Check for:
+- Build errors
+- Missing dependencies
+- Incorrect API configuration
+- Production environment issues
+
+**Step 2: Deploy React Application to Vercel**
+
+Install Vercel CLI:
 
 ```bash
-heroku config:set DB_HOST=your_database_host
-
-heroku config:set DB_USER=your_database_user
-
-heroku config:set DB_PASSWORD=your_database_password
-
-heroku config:set DB_NAME=your_database_name
+npm install -g vercel
 ```
 
-Verify configured environment variable names:
+Login to Vercel:
 
 ```bash
-heroku config
+vercel login
 ```
 
-Never expose production credentials in GitHub or public documentation.
-
-**Step 3: Push Code to Heroku Remote**
-
-Connect the GitHub repository or configure the Heroku Git remote.
+Deploy the application:
 
 ```bash
-heroku git:remote -a your-notes-app
+vercel
 ```
 
-Push the application code:
+For production deployment:
 
 ```bash
-git push heroku main
+vercel --prod
 ```
 
-The deployment process triggers the application build using the configured buildpack.
+Alternatively, import the GitHub repository directly into the Vercel dashboard.
 
-**Step 4: Run Database Migrations and Seed Data**
+Configure the frontend project settings:
 
-Execute database migrations using Heroku run commands.
-
-```bash
-heroku run npm run migrate
-```
-
-If a seed script is available:
-
-```bash
-heroku run npm run seed
-```
-
-These commands should match the actual scripts configured in `package.json`.
-
-**Step 5: Test Live API Endpoints**
-
-Obtain the deployed application URL:
-
-```bash
-heroku apps:info
-```
-
-Test the live API using cURL or Postman.
-
-Example GET request:
-
-```bash
-curl https://your-notes-app.herokuapp.com/notes
-```
-
-For protected endpoints, include a valid JWT token:
-
-```bash
-curl -H "Authorization: Bearer YOUR_JWT_TOKEN" \
-https://your-notes-app.herokuapp.com/notes
-```
-
-Verify the following:
-
-- API server availability.
-- MySQL database connectivity.
-- Redis connection.
-- JWT authentication.
-- Notes CRUD operations.
-- API response status codes.
-- Error handling and validation.
-
-### ⚙️ Production Environment Variables
-
-| Variable | Purpose |
+| Setting | Value |
 |---|---|
-| `NODE_ENV` | Production environment |
-| `DATABASE_URL` | MySQL database connection URL |
-| `DB_HOST` | Database hostname |
-| `DB_USER` | Database username |
-| `DB_PASSWORD` | Database password |
-| `DB_NAME` | Database name |
-| `JWT_SECRET` | JWT signing secret |
-| `REDIS_URL` | Redis connection URL |
+| Framework | Vite |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Install Command | `npm install` |
 
-Use only the database configuration format supported by your application's database connection code.
+**Step 3: Configure Heroku API URL in Vercel**
 
-### 🔄 Automated Deployment Workflow
+Add the production backend API URL in the Vercel dashboard.
 
-The production deployment process follows these stages:
+For Vite projects, use:
 
-1. Push updated source code to GitHub.
-2. Connect the repository to Heroku.
-3. Configure production environment variables.
-4. Trigger the application build.
-5. Deploy the application.
-6. Execute database migrations.
-7. Seed initial data if required.
-8. Verify the live API endpoints.
+```env
+VITE_API_URL=https://your-notes-app.herokuapp.com
+```
 
-### 🧪 Live API Testing Checklist
+Access the environment variable in React:
+
+```javascript
+const API_URL = import.meta.env.VITE_API_URL;
+```
+
+Use this API URL for all frontend API requests.
+
+After adding or modifying environment variables, redeploy the application so the production build uses the updated configuration.
+
+**Step 4: Test Complete Application Flow**
+
+Verify the complete user journey using the deployed frontend and backend.
+
+Test the following operations:
+
+1. Open the deployed React application.
+2. Register or log in using valid credentials.
+3. Verify JWT authentication.
+4. View the notes list.
+5. Add a new note.
+6. Edit an existing note.
+7. Delete a note.
+8. Verify that changes are reflected correctly.
+
+Confirm that frontend requests successfully communicate with the live Heroku API.
+
+**Step 5: Monitor Logs and Resolve Issues**
+
+Monitor application logs for CORS, API, and networking problems.
+
+Heroku logs:
+
+```bash
+heroku logs --tail -a your-notes-app
+```
+
+Vercel logs:
+
+Open the Vercel Dashboard → Project → Deployments → Select Deployment → Logs.
+
+Check for:
+- CORS errors
+- Failed API requests
+- Incorrect API URLs
+- Authentication failures
+- Network connectivity issues
+- Production build errors
+
+### 🔗 Frontend and Backend Integration
+
+| Component | Hosting Platform | Purpose |
+|---|---|---|
+| React Frontend | Vercel | User interface |
+| Express Backend | Heroku | REST API |
+| MySQL | External Database | Data storage |
+| Redis | Redis Provider | Caching |
+| Authentication | JWT | Secure access |
+
+### 🔒 CORS Configuration
+
+Configure the Express backend to allow requests from the deployed Vercel frontend.
+
+Install CORS if not already installed:
+
+```bash
+npm install cors
+```
+
+Example configuration:
+
+```javascript
+const cors = require("cors");
+
+app.use(cors({
+    origin: process.env.FRONTEND_URL,
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"]
+}));
+```
+
+Configure the frontend URL in the Heroku environment:
+
+```bash
+heroku config:set FRONTEND_URL=https://your-project.vercel.app
+```
+
+Use the actual deployed Vercel URL in production.
+
+### 🧪 End-to-End Testing Checklist
 
 | Test Case | Expected Result |
 |---|---|
-| Application URL | Application accessible |
-| GET `/notes` | Notes retrieved |
-| POST `/notes` | Note created |
-| PUT `/notes/:id` | Note updated |
-| DELETE `/notes/:id` | Note deleted |
-| JWT Authentication | Valid token accepted |
-| Invalid JWT | Unauthorized response |
-| MySQL Connection | Database accessible |
-| Redis Connection | Cache connection successful |
-| Error Handling | Appropriate error response |
+| Open Vercel URL | Frontend loads successfully |
+| Backend API connection | API responds successfully |
+| User Login | Authentication successful |
+| View Notes | Notes displayed |
+| Add Note | Note created |
+| Edit Note | Note updated |
+| Delete Note | Note deleted |
+| JWT Validation | Protected routes secured |
+| CORS | Frontend requests allowed |
+| Production Logs | No critical errors |
 
-### 🔒 Production Security Best Practices
+### 📂 Deployment Architecture
 
-- Store secrets in Heroku environment configuration.
-- Never hard-code production credentials.
-- Use strong JWT signing secrets.
-- Use HTTPS for production API communication.
-- Validate all incoming API requests.
-- Protect product and notes modification endpoints.
-- Use secure database connection settings.
-- Monitor application logs.
-- Keep production dependencies updated.
+```text
+          User Browser
+                |
+                v
+       React Application
+             Vercel
+                |
+                v
+        Live REST API
+             Heroku
+                |
+          +-----+-----+
+          |           |
+          v           v
+        MySQL       Redis
+       Database     Cache
+```
 
 ### 🎯 Project Objectives
 
-- Understand production deployment.
-- Configure Heroku applications.
-- Manage production environment variables.
-- Connect production MySQL databases.
-- Configure Redis caching.
-- Automate application builds.
-- Execute database migrations.
-- Verify live REST API endpoints.
-- Understand production application monitoring.
+- Understand frontend production deployment.
+- Deploy React applications using Vercel.
+- Integrate frontend with a live backend API.
+- Configure production environment variables.
+- Implement cross-origin resource sharing.
+- Test complete authentication workflows.
+- Verify Notes CRUD operations.
+- Monitor production logs.
+- Identify and resolve networking issues.
+- Understand full-stack application deployment.
 
 ### 🚀 Deployment Summary
 
-**Deployment Platform:** Heroku
+**Frontend Hosting:** Vercel
+
+**Backend Hosting:** Heroku
+
+**Frontend Framework:** React.js
+
+**Build Tool:** Vite
 
 **Backend:** Node.js and Express.js
 
@@ -224,15 +253,13 @@ The production deployment process follows these stages:
 
 **Authentication:** JWT
 
-**Configuration:** Environment Variables
+**API Configuration:** `VITE_API_URL`
 
-**Deployment Method:** Git Push / Connected GitHub Repository
+**Deployment Method:** Vercel CLI / GitHub Integration
 
-**Database Management:** Migration and Seeding
+**Testing:** End-to-End Functional Testing
 
-**API Testing:** Postman / cURL
-
-**Environment:** Production
+**Monitoring:** Vercel and Heroku Logs
 
 ---
 
