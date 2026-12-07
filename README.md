@@ -1,265 +1,274 @@
-## 🌐 Frontend Deployment on Vercel with Live Heroku API Integration
+## ⚙️ PM2 Process Management – Production Deployment and Monitoring
 
-The Notes Management Application frontend is deployed on Vercel and connected to the live backend API hosted on Heroku.
+The Notes Management Application uses PM2 (Process Manager 2) to manage and monitor the Node.js backend application in a production environment.
 
-This deployment setup enables users to access the React application through a public URL while communicating with the production Express.js backend.
+PM2 provides process management, automatic application restarts, centralized logging, and startup configuration to maintain application availability.
 
-The deployment process includes production build verification, Vercel deployment, environment variable configuration, end-to-end testing, and production issue monitoring.
+### ✨ Features
 
-### ✨ Deployment Features
-
-- React frontend production build
-- Vercel hosting integration
-- Heroku backend API integration
-- Production API URL configuration
-- Environment variable management
-- Login and authentication testing
-- Notes CRUD functionality testing
-- End-to-end application verification
-- CORS configuration
-- Deployment and runtime log monitoring
+- PM2 process management
+- Centralized application configuration
+- Production environment variables
+- Application deployment using PM2
+- Automatic restart after application crashes
+- Application logs monitoring
+- Process status monitoring
+- Server reboot persistence
+- Application startup management
+- Production process monitoring
 
 ### 🛠️ Technologies Used
 
-- React.js
-- Vite
-- JavaScript
 - Node.js
 - Express.js
-- Heroku
-- Vercel
+- PM2
+- JavaScript
+- MySQL
+- Redis
 - JWT Authentication
-- REST API
-- GitHub
+- Linux / VPS
+- npm
 
-### 📋 Frontend Deployment Steps
+### 📋 PM2 Implementation Steps
 
-**Step 1: Run Production Build Locally**
+**Step 1: Create ecosystem.config.js**
 
-Verify that the React application builds successfully before deployment.
+Create an `ecosystem.config.js` file in the project root directory.
 
-```bash
-npm install
-npm run build
+This file defines the application name, startup script, execution mode, and environment variables.
+
+Example:
+
+```javascript
+module.exports = {
+  apps: [
+    {
+      name: "notes-api",
+      script: "./server.js",
+      instances: 1,
+      exec_mode: "fork",
+      autorestart: true,
+      watch: false,
+      max_memory_restart: "500M",
+
+      env: {
+        NODE_ENV: "development",
+        PORT: 3000
+      },
+
+      env_production: {
+        NODE_ENV: "production",
+        PORT: 3000
+      }
+    }
+  ]
+};
 ```
 
-For a Vite application, the production build is generated inside the `dist/` directory.
+Keep sensitive values such as JWT secrets and database passwords in environment variables rather than hard-coding them in this configuration.
 
-Check for:
-- Build errors
-- Missing dependencies
-- Incorrect API configuration
-- Production environment issues
+**Step 2: Deploy Configuration Alongside Application Code**
 
-**Step 2: Deploy React Application to Vercel**
+Ensure that the PM2 ecosystem configuration file is available in the production deployment directory.
 
-Install Vercel CLI:
+Example project structure:
 
-```bash
-npm install -g vercel
+```text
+notes-api/
+│
+├── config/
+├── middleware/
+├── routes/
+├── services/
+├── sockets/
+│
+├── ecosystem.config.js
+├── server.js
+├── db.js
+├── redis.js
+├── package.json
+├── .env
+└── README.md
 ```
 
-Login to Vercel:
+Install PM2 globally:
 
 ```bash
-vercel login
+npm install -g pm2
 ```
 
-Deploy the application:
+**Step 3: Start Application Using PM2**
+
+Start the Notes API using the ecosystem configuration:
 
 ```bash
-vercel
+pm2 start ecosystem.config.js --env production
 ```
 
-For production deployment:
+Check running processes:
 
 ```bash
-vercel --prod
+pm2 list
 ```
 
-Alternatively, import the GitHub repository directly into the Vercel dashboard.
+Restart the application:
 
-Configure the frontend project settings:
+```bash
+pm2 restart notes-api
+```
 
-| Setting | Value |
+Stop the application:
+
+```bash
+pm2 stop notes-api
+```
+
+**Step 4: Configure PM2 Logs and Automatic Restart**
+
+PM2 automatically restarts the application if the Node.js process crashes when `autorestart` is enabled.
+
+View application logs:
+
+```bash
+pm2 logs notes-api
+```
+
+View the last 100 log lines:
+
+```bash
+pm2 logs notes-api --lines 100
+```
+
+Monitor CPU and memory usage:
+
+```bash
+pm2 monit
+```
+
+Restart the application after configuration changes:
+
+```bash
+pm2 reload ecosystem.config.js --env production
+```
+
+**Step 5: Enable Application Persistence**
+
+Configure PM2 to automatically restore processes after a server reboot.
+
+Save the current process list:
+
+```bash
+pm2 save
+```
+
+Generate the startup configuration:
+
+```bash
+pm2 startup
+```
+
+Execute the platform-specific command displayed by PM2 with the required privileges.
+
+After configuring startup, PM2 can restore the saved application processes when the server restarts.
+
+### 📊 PM2 Process Management Commands
+
+| Command | Purpose |
 |---|---|
-| Framework | Vite |
-| Build Command | `npm run build` |
-| Output Directory | `dist` |
-| Install Command | `npm install` |
+| `pm2 start ecosystem.config.js` | Start application |
+| `pm2 list` | View running processes |
+| `pm2 restart notes-api` | Restart application |
+| `pm2 stop notes-api` | Stop application |
+| `pm2 delete notes-api` | Remove process |
+| `pm2 logs notes-api` | View application logs |
+| `pm2 monit` | Monitor CPU and memory |
+| `pm2 save` | Save process list |
+| `pm2 startup` | Configure startup persistence |
 
-**Step 3: Configure Heroku API URL in Vercel**
+### 🔄 PM2 Application Workflow
 
-Add the production backend API URL in the Vercel dashboard.
+1. Configure application using `ecosystem.config.js`.
+2. Deploy the application to the production server.
+3. Start the Node.js application using PM2.
+4. Monitor process status and application logs.
+5. Automatically restart the application after crashes.
+6. Save the process configuration.
+7. Enable automatic startup after server reboot.
 
-For Vite projects, use:
-
-```env
-VITE_API_URL=https://your-notes-app.herokuapp.com
-```
-
-Access the environment variable in React:
-
-```javascript
-const API_URL = import.meta.env.VITE_API_URL;
-```
-
-Use this API URL for all frontend API requests.
-
-After adding or modifying environment variables, redeploy the application so the production build uses the updated configuration.
-
-**Step 4: Test Complete Application Flow**
-
-Verify the complete user journey using the deployed frontend and backend.
-
-Test the following operations:
-
-1. Open the deployed React application.
-2. Register or log in using valid credentials.
-3. Verify JWT authentication.
-4. View the notes list.
-5. Add a new note.
-6. Edit an existing note.
-7. Delete a note.
-8. Verify that changes are reflected correctly.
-
-Confirm that frontend requests successfully communicate with the live Heroku API.
-
-**Step 5: Monitor Logs and Resolve Issues**
-
-Monitor application logs for CORS, API, and networking problems.
-
-Heroku logs:
-
-```bash
-heroku logs --tail -a your-notes-app
-```
-
-Vercel logs:
-
-Open the Vercel Dashboard → Project → Deployments → Select Deployment → Logs.
-
-Check for:
-- CORS errors
-- Failed API requests
-- Incorrect API URLs
-- Authentication failures
-- Network connectivity issues
-- Production build errors
-
-### 🔗 Frontend and Backend Integration
-
-| Component | Hosting Platform | Purpose |
-|---|---|---|
-| React Frontend | Vercel | User interface |
-| Express Backend | Heroku | REST API |
-| MySQL | External Database | Data storage |
-| Redis | Redis Provider | Caching |
-| Authentication | JWT | Secure access |
-
-### 🔒 CORS Configuration
-
-Configure the Express backend to allow requests from the deployed Vercel frontend.
-
-Install CORS if not already installed:
-
-```bash
-npm install cors
-```
-
-Example configuration:
-
-```javascript
-const cors = require("cors");
-
-app.use(cors({
-    origin: process.env.FRONTEND_URL,
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"]
-}));
-```
-
-Configure the frontend URL in the Heroku environment:
-
-```bash
-heroku config:set FRONTEND_URL=https://your-project.vercel.app
-```
-
-Use the actual deployed Vercel URL in production.
-
-### 🧪 End-to-End Testing Checklist
+### 🧪 PM2 Testing Checklist
 
 | Test Case | Expected Result |
 |---|---|
-| Open Vercel URL | Frontend loads successfully |
-| Backend API connection | API responds successfully |
-| User Login | Authentication successful |
-| View Notes | Notes displayed |
-| Add Note | Note created |
-| Edit Note | Note updated |
-| Delete Note | Note deleted |
-| JWT Validation | Protected routes secured |
-| CORS | Frontend requests allowed |
-| Production Logs | No critical errors |
+| Start PM2 process | Application starts |
+| Check PM2 status | Process online |
+| API healthcheck | HTTP 200 |
+| Application crash | Automatic restart |
+| View application logs | Logs displayed |
+| CPU and memory monitoring | Resource usage visible |
+| PM2 save | Process list saved |
+| Server reboot | Application restored |
 
-### 📂 Deployment Architecture
+### 🔒 Production Best Practices
 
-```text
-          User Browser
-                |
-                v
-       React Application
-             Vercel
-                |
-                v
-        Live REST API
-             Heroku
-                |
-          +-----+-----+
-          |           |
-          v           v
-        MySQL       Redis
-       Database     Cache
-```
+- Store sensitive credentials in `.env`.
+- Configure automatic process restart.
+- Monitor application logs regularly.
+- Set memory restart limits.
+- Use production environment variables.
+- Keep PM2 and Node.js updated.
+- Configure PM2 startup persistence.
+- Monitor database and Redis connectivity.
+- Use a reverse proxy such as Nginx when required.
+
+### ⚠️ Deployment Compatibility
+
+PM2 is suitable for a VPS or a server where you control the process lifecycle.
+
+For this project:
+
+| Hosting Platform | PM2 Support |
+|---|---|
+| Linux VPS | Yes |
+| Dedicated Server | Yes |
+| Docker Container | Possible, depending on configuration |
+| Heroku | Generally unnecessary; platform manages application processes |
+| Vercel | Not suitable for managing persistent Node.js processes |
+
+PM2 configuration is intended for the Notes API backend, not the React frontend hosted on Vercel.
 
 ### 🎯 Project Objectives
 
-- Understand frontend production deployment.
-- Deploy React applications using Vercel.
-- Integrate frontend with a live backend API.
-- Configure production environment variables.
-- Implement cross-origin resource sharing.
-- Test complete authentication workflows.
-- Verify Notes CRUD operations.
-- Monitor production logs.
-- Identify and resolve networking issues.
-- Understand full-stack application deployment.
+- Understand Node.js process management.
+- Learn PM2 configuration.
+- Manage production application processes.
+- Implement automatic restart functionality.
+- Monitor application logs.
+- Track CPU and memory usage.
+- Configure startup persistence.
+- Improve backend application availability.
+- Understand production server management.
 
-### 🚀 Deployment Summary
+### 🚀 PM2 Deployment Summary
 
-**Frontend Hosting:** Vercel
-
-**Backend Hosting:** Heroku
-
-**Frontend Framework:** React.js
-
-**Build Tool:** Vite
+**Process Manager:** PM2
 
 **Backend:** Node.js and Express.js
 
-**Database:** MySQL
+**Configuration:** `ecosystem.config.js`
 
-**Caching:** Redis
+**Environment:** Production
 
-**Authentication:** JWT
+**Process Monitoring:** PM2 Monitor
 
-**API Configuration:** `VITE_API_URL`
+**Logging:** PM2 Logs
 
-**Deployment Method:** Vercel CLI / GitHub Integration
+**Automatic Restart:** Enabled
 
-**Testing:** End-to-End Functional Testing
+**Persistence:** PM2 Startup and Save
 
-**Monitoring:** Vercel and Heroku Logs
+**Deployment Target:** Linux VPS / Dedicated Server
+
+**Application:** Notes Management API
 
 ---
 
