@@ -1,274 +1,273 @@
-## ⚙️ PM2 Process Management – Production Deployment and Monitoring
+## 🔷 TypeScript Migration – Notes Router Module
 
-The Notes Management Application uses PM2 (Process Manager 2) to manage and monitor the Node.js backend application in a production environment.
+The Notes Management Application extends its backend architecture by migrating the Notes Router module from JavaScript to TypeScript.
 
-PM2 provides process management, automatic application restarts, centralized logging, and startup configuration to maintain application availability.
+This migration introduces static type checking, improved code maintainability, and better development reliability while preserving the existing API functionality.
 
 ### ✨ Features
 
-- PM2 process management
-- Centralized application configuration
-- Production environment variables
-- Application deployment using PM2
-- Automatic restart after application crashes
-- Application logs monitoring
-- Process status monitoring
-- Server reboot persistence
-- Application startup management
-- Production process monitoring
+- Notes Router migration from JavaScript to TypeScript
+- Type annotations for request and response objects
+- Type-safe route handlers
+- TypeScript compiler configuration
+- Development support using ts-node-dev
+- Updated imports and middleware
+- JavaScript output generation
+- TypeScript build verification
+- Existing REST API functionality preservation
 
 ### 🛠️ Technologies Used
 
+- TypeScript
 - Node.js
 - Express.js
-- PM2
 - JavaScript
+- ts-node-dev
+- TypeScript Compiler (tsc)
 - MySQL
 - Redis
-- JWT Authentication
-- Linux / VPS
 - npm
 
-### 📋 PM2 Implementation Steps
+### 📋 TypeScript Migration Steps
 
-**Step 1: Create ecosystem.config.js**
+**Step 1: Rename Notes Router File to .ts and Add Type Annotations**
 
-Create an `ecosystem.config.js` file in the project root directory.
+Rename the existing Notes Router file:
 
-This file defines the application name, startup script, execution mode, and environment variables.
+```text
+notesRoutes.js → notesRoutes.ts
+```
+
+Add TypeScript type annotations to Express request and response objects.
 
 Example:
 
-```javascript
-module.exports = {
-  apps: [
-    {
-      name: "notes-api",
-      script: "./server.js",
-      instances: 1,
-      exec_mode: "fork",
-      autorestart: true,
-      watch: false,
-      max_memory_restart: "500M",
+```typescript
+import { Router, Request, Response } from "express";
 
-      env: {
-        NODE_ENV: "development",
-        PORT: 3000
-      },
+const router = Router();
 
-      env_production: {
-        NODE_ENV: "production",
-        PORT: 3000
-      }
+router.get("/", async (req: Request, res: Response) => {
+    try {
+        // Fetch notes from database
+        res.status(200).json({
+            success: true,
+            message: "Notes retrieved successfully"
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
     }
-  ]
-};
+});
+
+export default router;
 ```
 
-Keep sensitive values such as JWT secrets and database passwords in environment variables rather than hard-coding them in this configuration.
+**Step 2: Install ts-node-dev or Configure TypeScript Compiler**
 
-**Step 2: Deploy Configuration Alongside Application Code**
+Install the required development dependencies:
 
-Ensure that the PM2 ecosystem configuration file is available in the production deployment directory.
+```bash
+npm install --save-dev typescript ts-node-dev @types/node @types/express
+```
 
-Example project structure:
+Initialize TypeScript configuration:
+
+```bash
+npx tsc --init
+```
+
+Configure `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
+```
+
+**Step 3: Update Imports and Middleware**
+
+Update the Notes Router imports and middleware to satisfy TypeScript compiler requirements.
+
+Example:
+
+```typescript
+import express, {
+    Request,
+    Response,
+    NextFunction
+} from "express";
+
+import notesRouter from "./routes/notesRoutes";
+
+const app = express();
+
+app.use(express.json());
+
+app.use("/notes", notesRouter);
+```
+
+Ensure that:
+
+- All imports use correct file paths.
+- Express middleware has appropriate types.
+- Request and response objects use TypeScript annotations.
+- Existing authentication middleware remains functional.
+- Database and Redis integrations continue working.
+- TypeScript compilation produces no errors.
+
+**Step 4: Run npm run build to Generate JavaScript Output**
+
+Add the following scripts to `package.json`:
+
+```json
+{
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js"
+  }
+}
+```
+
+Generate JavaScript output:
+
+```bash
+npm run build
+```
+
+The compiled JavaScript files will be generated inside the `dist/` directory.
+
+**Step 5: Test API Functionality**
+
+Start the compiled application:
+
+```bash
+npm start
+```
+
+Test the existing Notes API endpoints using Postman or cURL.
+
+Verify:
+
+- GET `/notes`
+- POST `/notes`
+- PUT `/notes/:id`
+- DELETE `/notes/:id`
+- JWT authentication
+- Request validation
+- Database connectivity
+- Redis caching
+
+Ensure that the API responses and existing functionality remain unchanged after migration.
+
+### 📂 Updated Project Structure
 
 ```text
 notes-api/
 │
-├── config/
-├── middleware/
-├── routes/
-├── services/
-├── sockets/
+├── src/
+│   ├── routes/
+│   │   └── notesRoutes.ts
+│   │
+│   ├── middleware/
+│   │   └── authMiddleware.ts
+│   │
+│   ├── services/
+│   │   └── notesService.ts
+│   │
+│   └── server.ts
 │
-├── ecosystem.config.js
-├── server.js
-├── db.js
-├── redis.js
+├── dist/
+│   ├── routes/
+│   ├── middleware/
+│   ├── services/
+│   └── server.js
+│
+├── tsconfig.json
 ├── package.json
+├── package-lock.json
 ├── .env
+├── .gitignore
 └── README.md
 ```
 
-Install PM2 globally:
-
-```bash
-npm install -g pm2
-```
-
-**Step 3: Start Application Using PM2**
-
-Start the Notes API using the ecosystem configuration:
-
-```bash
-pm2 start ecosystem.config.js --env production
-```
-
-Check running processes:
-
-```bash
-pm2 list
-```
-
-Restart the application:
-
-```bash
-pm2 restart notes-api
-```
-
-Stop the application:
-
-```bash
-pm2 stop notes-api
-```
-
-**Step 4: Configure PM2 Logs and Automatic Restart**
-
-PM2 automatically restarts the application if the Node.js process crashes when `autorestart` is enabled.
-
-View application logs:
-
-```bash
-pm2 logs notes-api
-```
-
-View the last 100 log lines:
-
-```bash
-pm2 logs notes-api --lines 100
-```
-
-Monitor CPU and memory usage:
-
-```bash
-pm2 monit
-```
-
-Restart the application after configuration changes:
-
-```bash
-pm2 reload ecosystem.config.js --env production
-```
-
-**Step 5: Enable Application Persistence**
-
-Configure PM2 to automatically restore processes after a server reboot.
-
-Save the current process list:
-
-```bash
-pm2 save
-```
-
-Generate the startup configuration:
-
-```bash
-pm2 startup
-```
-
-Execute the platform-specific command displayed by PM2 with the required privileges.
-
-After configuring startup, PM2 can restore the saved application processes when the server restarts.
-
-### 📊 PM2 Process Management Commands
-
-| Command | Purpose |
-|---|---|
-| `pm2 start ecosystem.config.js` | Start application |
-| `pm2 list` | View running processes |
-| `pm2 restart notes-api` | Restart application |
-| `pm2 stop notes-api` | Stop application |
-| `pm2 delete notes-api` | Remove process |
-| `pm2 logs notes-api` | View application logs |
-| `pm2 monit` | Monitor CPU and memory |
-| `pm2 save` | Save process list |
-| `pm2 startup` | Configure startup persistence |
-
-### 🔄 PM2 Application Workflow
-
-1. Configure application using `ecosystem.config.js`.
-2. Deploy the application to the production server.
-3. Start the Node.js application using PM2.
-4. Monitor process status and application logs.
-5. Automatically restart the application after crashes.
-6. Save the process configuration.
-7. Enable automatic startup after server reboot.
-
-### 🧪 PM2 Testing Checklist
+### 🧪 TypeScript Build and Testing Checklist
 
 | Test Case | Expected Result |
 |---|---|
-| Start PM2 process | Application starts |
-| Check PM2 status | Process online |
-| API healthcheck | HTTP 200 |
-| Application crash | Automatic restart |
-| View application logs | Logs displayed |
-| CPU and memory monitoring | Resource usage visible |
-| PM2 save | Process list saved |
-| Server reboot | Application restored |
+| Rename Notes Router | `.ts` file created |
+| Type annotations | Type checking enabled |
+| TypeScript configuration | `tsconfig.json` configured |
+| Import statements | No import errors |
+| Middleware integration | TypeScript compatible |
+| `npm run build` | Successful compilation |
+| JavaScript output | Generated in `dist/` |
+| GET `/notes` | API works correctly |
+| POST `/notes` | API works correctly |
+| PUT `/notes/:id` | API works correctly |
+| DELETE `/notes/:id` | API works correctly |
+| JWT authentication | Works correctly |
 
-### 🔒 Production Best Practices
+### 🔒 TypeScript Best Practices
 
-- Store sensitive credentials in `.env`.
-- Configure automatic process restart.
-- Monitor application logs regularly.
-- Set memory restart limits.
-- Use production environment variables.
-- Keep PM2 and Node.js updated.
-- Configure PM2 startup persistence.
-- Monitor database and Redis connectivity.
-- Use a reverse proxy such as Nginx when required.
-
-### ⚠️ Deployment Compatibility
-
-PM2 is suitable for a VPS or a server where you control the process lifecycle.
-
-For this project:
-
-| Hosting Platform | PM2 Support |
-|---|---|
-| Linux VPS | Yes |
-| Dedicated Server | Yes |
-| Docker Container | Possible, depending on configuration |
-| Heroku | Generally unnecessary; platform manages application processes |
-| Vercel | Not suitable for managing persistent Node.js processes |
-
-PM2 configuration is intended for the Notes API backend, not the React frontend hosted on Vercel.
+- Enable strict type checking.
+- Avoid unnecessary use of `any`.
+- Define interfaces for Notes data.
+- Use appropriate Express request and response types.
+- Maintain consistent import paths.
+- Separate source files from compiled output.
+- Exclude `dist/` from TypeScript compilation.
+- Preserve existing API contracts during migration.
 
 ### 🎯 Project Objectives
 
-- Understand Node.js process management.
-- Learn PM2 configuration.
-- Manage production application processes.
-- Implement automatic restart functionality.
-- Monitor application logs.
-- Track CPU and memory usage.
-- Configure startup persistence.
-- Improve backend application availability.
-- Understand production server management.
+- Understand TypeScript integration with Express.js.
+- Migrate JavaScript modules to TypeScript.
+- Implement static type checking.
+- Configure TypeScript compiler.
+- Improve backend code maintainability.
+- Understand TypeScript middleware integration.
+- Generate JavaScript production builds.
+- Preserve existing REST API functionality.
+- Verify application compatibility after migration.
 
-### 🚀 PM2 Deployment Summary
+### 🚀 TypeScript Migration Summary
 
-**Process Manager:** PM2
+**Migration:** JavaScript to TypeScript
+
+**Migrated Module:** Notes Router
 
 **Backend:** Node.js and Express.js
 
-**Configuration:** `ecosystem.config.js`
+**Type System:** TypeScript
 
-**Environment:** Production
+**Development Tool:** ts-node-dev
 
-**Process Monitoring:** PM2 Monitor
+**Compiler:** TypeScript (tsc)
 
-**Logging:** PM2 Logs
+**Configuration:** `tsconfig.json`
 
-**Automatic Restart:** Enabled
+**Build Command:** `npm run build`
 
-**Persistence:** PM2 Startup and Save
+**Output Directory:** `dist/`
 
-**Deployment Target:** Linux VPS / Dedicated Server
+**Testing:** Postman / cURL
 
-**Application:** Notes Management API
+**Objective:** Type-safe and maintainable backend development
 
 ---
 
