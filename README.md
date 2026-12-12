@@ -1,249 +1,300 @@
-## 🔐 API Security Hardening – Helmet, CORS Whitelist and Vulnerability Testing
+## ⚖️ Docker Compose – Nginx Load Balancing with Multiple API Replicas
 
-The Notes Management Application implements additional backend security measures using Helmet and CORS to protect the Express.js REST API.
+The Notes Management Application implements load balancing using Docker Compose and Nginx. The setup runs two independent backend API replicas and distributes incoming HTTP requests between them using the Nginx upstream configuration.
 
-This security enhancement focuses on configuring HTTP security headers, restricting cross-origin requests to authorized frontend domains, testing API responses, and documenting security configurations.
+This architecture improves request distribution, application scalability, and backend service availability.
 
-### ✨ Security Features
+### ✨ Features
 
-- HTTP security headers using Helmet
-- Content Security Policy (CSP)
-- XSS protection through appropriate browser security policies
-- CORS whitelist configuration
-- Authorized Vercel frontend domain
-- Restricted cross-origin requests
-- API security header verification
-- Security vulnerability testing
-- Production security configuration
-- Security documentation
+- Docker Compose multi-container setup
+- Multiple Express.js API replicas
+- Nginx reverse proxy
+- Nginx upstream configuration
+- Round-Robin load balancing
+- HTTP request distribution
+- Healthcheck endpoints
+- Container networking
+- API replica monitoring
+- Load balancing verification
 
 ### 🛠️ Technologies Used
 
+- Docker
+- Docker Compose
+- Nginx
 - Node.js
 - Express.js
-- Helmet
-- CORS
-- JavaScript / TypeScript
 - REST API
-- Vercel
-- Heroku
+- Linux
 - cURL
-- Security Testing Tools
 
-### 📋 API Security Implementation Steps
+### 📋 Implementation Steps
 
-**Step 1: Install Helmet and CORS Packages**
+**Step 1: Update docker-compose.yml to Define Two API Services**
 
-Install the required security dependencies:
+Configure Docker Compose with two backend API services named `api1` and `api2`.
 
-```bash
-npm install helmet cors
+```yaml
+services:
+  api1:
+    build: .
+    container_name: notes-api1
+    environment:
+      - PORT=3000
+    expose:
+      - "3000"
+
+  api2:
+    build: .
+    container_name: notes-api2
+    environment:
+      - PORT=3000
+    expose:
+      - "3000"
+
+  nginx:
+    image: nginx:alpine
+    container_name: notes-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api1
+      - api2
 ```
 
-Install TypeScript definitions if the backend uses TypeScript:
+Both API services use the same application image but run as separate containers.
 
-```bash
-npm install --save-dev @types/cors
-```
+**Step 2: Add an Nginx Service with Custom Upstream Configuration**
 
-### Step 2: Configure Security Headers Using Helmet
+Create an `nginx.conf` file in the project root.
 
-Import and configure Helmet in the Express application.
+```nginx
+events {
+    worker_connections 1024;
+}
 
-Example:
-
-```javascript
-const helmet = require("helmet");
-
-app.use(helmet());
-```
-
-Configure Content Security Policy when required:
-
-```javascript
-app.use(
-  helmet.contentSecurityPolicy({
-    directives: {
-      defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
-      styleSrc: ["'self'"],
-      imgSrc: ["'self'", "data:"],
-      connectSrc: ["'self'", process.env.FRONTEND_URL],
-      objectSrc: ["'none'"],
-      upgradeInsecureRequests: []
+http {
+    upstream notes_backend {
+        server api1:3000;
+        server api2:3000;
     }
-  })
-);
+
+    server {
+        listen 80;
+
+        location / {
+            proxy_pass http://notes_backend;
+
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+}
 ```
 
-Helmet configures multiple security headers, including CSP when enabled.
+Nginx uses the default Round-Robin algorithm to distribute incoming requests between the two API replicas.
 
-### Step 3: Define a CORS Whitelist
+**Step 3: Expose Port 80 and Start Docker Compose**
 
-Configure CORS to allow requests only from the authorized Vercel frontend domain.
+Build and start all services:
 
-Example:
+```bash
+docker compose up --build -d
+```
+
+Check running containers:
+
+```bash
+docker compose ps
+```
+
+View service logs:
+
+```bash
+docker compose logs -f
+```
+
+The application is accessible through:
+
+```text
+http://localhost
+```
+
+Nginx receives incoming HTTP requests on port 80 and forwards them to the available API replicas.
+
+**Step 4: Test Round-Robin Request Distribution**
+
+Send multiple requests through Nginx using cURL:
+
+```bash
+for i in {1..10}; do
+  curl -s http://localhost/health
+  echo
+done
+```
+
+To observe which replica handles each request, expose a health endpoint that returns the container hostname.
+
+Example Express.js endpoint:
 
 ```javascript
-const cors = require("cors");
-
-const allowedOrigins = [
-  process.env.FRONTEND_URL
-].filter(Boolean);
-
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      return callback(
-        new Error("Not allowed by CORS")
-      );
-    },
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization"
-    ],
-    credentials: true
-  })
-);
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "healthy",
+        service: process.env.HOSTNAME || "notes-api"
+    });
+});
 ```
 
-Configure the frontend domain in the production environment:
+Verify that requests are distributed between `api1` and `api2`.
 
-```env
-FRONTEND_URL=https://your-project.vercel.app
+**Step 5: Document Setup and Include Healthcheck Endpoints**
+
+Document the Docker Compose architecture and available healthcheck endpoints.
+
+Example healthcheck:
+
+```yaml
+healthcheck:
+  test:
+    - CMD
+    - node
+    - -e
+    - "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  interval: 30s
+  timeout: 10s
+  retries: 3
 ```
 
-The whitelist should contain only the actual authorized frontend domains.
+Add this healthcheck configuration separately under both API services in `docker-compose.yml`.
 
-### Step 4: Test API Security Headers
-
-Use cURL to inspect HTTP response headers:
+Verify the health status:
 
 ```bash
-curl -I https://your-notes-app.herokuapp.com/notes
+docker compose ps
 ```
 
-Verify important security headers:
+### 📂 Project Structure
 
-- Content-Security-Policy
-- X-Content-Type-Options
-- X-Frame-Options
-- Strict-Transport-Security (when HTTPS is enabled)
-- Referrer-Policy
-
-Test CORS using an authorized origin:
-
-```bash
-curl -I \
--H "Origin: https://your-project.vercel.app" \
-https://your-notes-app.herokuapp.com/notes
+```text
+notes-api/
+│
+├── src/
+│   ├── routes/
+│   ├── middleware/
+│   └── services/
+│
+├── nginx.conf
+├── Dockerfile
+├── docker-compose.yml
+├── package.json
+├── package-lock.json
+├── .env
+└── README.md
 ```
 
-Test an unauthorized origin:
+### ⚙️ Load Balancing Architecture
 
-```bash
-curl -I \
--H "Origin: https://unauthorized-example.com" \
-https://your-notes-app.herokuapp.com/notes
+```text
+              Client
+                |
+                v
+          Nginx Reverse Proxy
+             Port 80
+                |
+          Upstream Backend
+                |
+          +-----+-----+
+          |           |
+          v           v
+        API 1       API 2
+        Port 3000   Port 3000
+          |           |
+          +-----+-----+
+                |
+                v
+          MySQL Database
+                |
+                v
+             Redis
 ```
 
-Verify that unauthorized origins do not receive permission to access API responses through browsers.
+### 📊 Service Configuration
 
-Use a security scanner to identify potential configuration vulnerabilities.
+| Service | Container | Port | Purpose |
+|---|---|---|---|
+| Nginx | notes-nginx | 80 | Load Balancer |
+| API 1 | notes-api1 | 3000 | Backend Replica |
+| API 2 | notes-api2 | 3000 | Backend Replica |
+| MySQL | Database service | Configured internally | Data Storage |
+| Redis | Redis service | Configured internally | Caching |
 
-### Step 5: Document Security Configuration and Rationale
-
-Document the security implementation in README.md.
-
-Include:
-
-- Helmet configuration
-- HTTP security headers
-- Content Security Policy
-- CORS whitelist
-- Authorized frontend domain
-- Security testing results
-- Configuration decisions
-- Production security recommendations
-
-### 🔒 Security Configuration Summary
-
-| Security Component | Implementation | Purpose |
-|---|---|---|
-| Helmet | `helmet()` | Configure HTTP security headers |
-| CSP | Content Security Policy | Restrict resource loading |
-| CORS | Whitelisted origins | Restrict cross-origin access |
-| X-Content-Type-Options | `nosniff` | Prevent MIME-type sniffing |
-| X-Frame-Options | `SAMEORIGIN` | Restrict framing |
-| Referrer-Policy | Configured policy | Control referrer information |
-| HTTPS | Production hosting | Encrypt communication |
-
-### 🧪 Security Testing Checklist
+### 🧪 Load Balancing Testing Checklist
 
 | Test Case | Expected Result |
 |---|---|
-| Helmet installation | Successful |
-| Security headers | Correctly configured |
-| CSP configuration | Policy applied |
-| Authorized Vercel origin | Allowed |
-| Unauthorized origin | Not allowed |
-| API response headers | Verified |
-| Security scanner | Vulnerabilities reviewed |
-| Production configuration | Secure settings applied |
-| README documentation | Updated |
+| Docker Compose Build | Successful |
+| API 1 Startup | Container running |
+| API 2 Startup | Container running |
+| Nginx Startup | Container running |
+| Port 80 Access | HTTP requests accepted |
+| API Healthcheck | Healthy response |
+| Multiple API Requests | Distributed across replicas |
+| Round-Robin | Both replicas receive requests |
+| Container Logs | Available |
+| API Functionality | Existing endpoints work |
 
-### 🔍 Security Best Practices
+### 🔒 Best Practices
 
-- Use Helmet for HTTP security headers.
-- Configure CSP according to frontend requirements.
-- Allow only trusted frontend origins.
-- Avoid wildcard CORS origins in production.
-- Keep JWT secrets in environment variables.
-- Use HTTPS for production communication.
-- Validate and sanitize user inputs.
-- Keep npm dependencies updated.
-- Review security scanner findings.
-- Avoid exposing sensitive information in API responses.
+- Use separate containers for API replicas.
+- Keep API configuration consistent across replicas.
+- Use Nginx upstream for request distribution.
+- Configure container healthchecks.
+- Keep database credentials in environment variables.
+- Use Docker Compose networking.
+- Monitor container logs.
+- Ensure API instances are stateless.
+- Use persistent storage for database data.
 
 ### 🎯 Project Objectives
 
-- Understand Express.js API security.
-- Implement Helmet middleware.
-- Configure HTTP security headers.
-- Understand Content Security Policy.
-- Implement CORS origin whitelisting.
-- Restrict unauthorized cross-origin access.
-- Test API security configurations.
-- Identify potential security vulnerabilities.
-- Improve production API security.
-- Document security implementation decisions.
+- Understand Docker Compose.
+- Deploy multiple backend API replicas.
+- Configure Nginx as a reverse proxy.
+- Implement Round-Robin load balancing.
+- Understand upstream server configuration.
+- Distribute HTTP requests across API instances.
+- Implement application healthchecks.
+- Monitor Docker containers.
+- Understand scalable backend architecture.
 
-### 🚀 API Security Summary
+### 🚀 Deployment Summary
+
+**Containerization:** Docker
+
+**Orchestration:** Docker Compose
+
+**Load Balancer:** Nginx
 
 **Backend:** Node.js and Express.js
 
-**Security Middleware:** Helmet
+**API Replicas:** 2 (api1 and api2)
 
-**Cross-Origin Security:** CORS
+**Load Balancing Algorithm:** Round-Robin
 
-**Security Policy:** Content Security Policy (CSP)
+**Exposed Port:** 80
 
-**Frontend Domain:** Vercel
+**Internal API Port:** 3000
 
-**Backend Hosting:** Heroku
+**Health Monitoring:** Docker Healthcheck
 
-**Testing:** cURL / Security Scanner
+**Testing:** cURL
 
-**Authentication:** JWT
-
-**Environment Configuration:** Environment Variables
-
-**Objective:** Secure REST API communication and production configuration
+**Application:** Notes Management API
 
 ---
 
